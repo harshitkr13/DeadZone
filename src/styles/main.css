@@ -25,3 +25,6 @@ body {
   margin: 0;
   pointer-events: none;
 }
+#viewport [role="alert"] {
+  margin: 4rem 1rem;
+}

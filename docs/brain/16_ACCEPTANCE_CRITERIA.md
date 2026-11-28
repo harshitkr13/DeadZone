@@ -3,7 +3,7 @@
 | Gate | Evidence required |
 | --- | --- |
 | Phase 00 handoff | Inspect workspace and Git. Confirm both root files, master index, all 17 numbered specs, two registers, and decision and phase-report directories. Resolve every local Markdown link. Confirm only documentation was created. Deliver the 13-part handoff and stop. |
-| Phase 01 foundation | Preserve the approved baseline. Verify npm ci, strict TypeScript, lint, format check, meaningful tests and build. Visually verify the developer-authored scene, resize, refresh and browser console. Prepare CI and record execution status and AI contributions. |
+| Phase 01 foundation | Preserve the approved baseline. Verify npm ci, strict TypeScript, lint, format check, meaningful tests and build. Visually verify the procedural smoke-test scene, resize, refresh and browser console. Prepare CI and record execution status and AI contributions. |
 | First playable | In the browser, traverse the arena, aim, fire, hit the target, observe ammo decrement and recover starting state after reset. |
 | MVP | In one run, clear successive waves, collect a resource, buy an upgrade and win. In a second run, lose and restart with fresh vitals and inventory. Verify three waves with exactly one map, enemy archetype and weapon. |
 | Production gameplay | Play each campaign map through ten waves. Inventory five enemy archetypes, four weapons and two bosses. Exercise all difficulties, endless mode, unlocks, reload, settings and audio. |

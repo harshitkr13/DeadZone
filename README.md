@@ -2,9 +2,9 @@
 
 DeadZone is a planned single-player, isometric 3D survival game for the browser. Players fight waves, collect resources between encounters and choose upgrades to survive the next wave.
 
-**Project status** — Phase 01 tooling is in place. The browser loads a development shell while the developer-authored Three.js exercise is pending.
+**Project status** — Phase 01 tooling is in place. The browser renders the isometric procedural smoke test. Phase 01 passed final code review and awaits local commit authorization.
 
-Start with the [project brain](docs/brain/brain.md) for scope and design, the [roadmap](docs/brain/15_DEVELOPMENT_ROADMAP.md) for delivery order and [AGENTS.md](AGENTS.md) for collaboration rules. The developer owns implementation and phase approval.
+Start with the [project brain](docs/brain/brain.md) for scope and design, the [roadmap](docs/brain/15_DEVELOPMENT_ROADMAP.md) for delivery order and [AGENTS.md](AGENTS.md) for collaboration rules. Codex implements approved phases. The developer reviews decisions and authorizes phase transitions and Git operations.
 
 ## Local development
 
@@ -28,4 +28,4 @@ Open the local URL printed by Vite. Chrome is the primary development browser. E
 | `npm run build` | Build the site into `dist/`. |
 | `npm run preview` | Serve the production build locally. |
 
-Follow the [Three.js exercise](docs/phase-reports/01-technical-foundation.md#developer-rendering-exercise) to implement the scene.
+See the [Phase 01 implementation report](docs/phase-reports/01-technical-foundation.md) for the camera policy and verification results.
