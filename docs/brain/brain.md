@@ -1,0 +1,31 @@
+# DeadZone project brain
+
+Phase 00 is complete and reviewed. Phase 01 is at the local Git baseline checkpoint. Foundation setup follows explicit approval and creation of the baseline commit. The numbered specifications record the approved scope and platform choices. Unconfirmed bindings, encounter rules and tuning remain proposals.
+
+## Specifications
+
+1. [Product requirements](01_PRODUCT_REQUIREMENTS.md)
+2. [Game design](02_GAME_DESIGN.md)
+3. [Technology stack](03_TECH_STACK.md)
+4. [Architecture](04_ARCHITECTURE.md)
+5. [Game engine](05_GAME_ENGINE.md)
+6. [Player system](06_PLAYER_SYSTEM.md)
+7. [Combat system](07_COMBAT_SYSTEM.md)
+8. [Enemy AI and navigation](08_ENEMY_AI.md)
+9. [World design](09_WORLD_DESIGN.md)
+10. [Progression and persistence](10_PROGRESSION_SYSTEM.md)
+11. [UI and UX](11_UI_UX_DESIGN.md)
+12. [Asset guidelines](12_ASSET_GUIDELINES.md)
+13. [Testing strategy](13_TESTING_STRATEGY.md)
+14. [Git workflow](14_GIT_WORKFLOW.md)
+15. [Development roadmap](15_DEVELOPMENT_ROADMAP.md)
+16. [Acceptance criteria](16_ACCEPTANCE_CRITERIA.md)
+17. [Licensing and submission requirements](17_LICENSING_REQUIREMENTS.md)
+
+## Project records
+
+Follow [collaboration rules](../../AGENTS.md). Record material design decisions in [decisions](../decisions/), actual milestone evidence in [phase reports](../phase-reports/), assistance in [the AI log](../AI_ASSISTANCE_LOG.md) and provenance in [the asset registry](../ASSET_REGISTRY.md).
+
+## Open decisions
+
+Before measuring the provisional 60 FPS target, document the reference machine. Final performance budgets, exact key bindings, upgrade balance, later map identities, boss placement and unlock order remain open. The developer will choose the distribution license and verify submission and AI-assistance terms before relying on RustLabs eligibility.

@@ -1,0 +1,32 @@
+# Dependencies, generated output and caches
+node_modules/
+dist/
+dist-ssr/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Logs, temporary files and local editor settings
+*.log
+*.tmp
+*.temp
+*.swp
+*~
+tmp/
+temp/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.local
+.npmrc
+secrets/
+*.pem
+*.key
+*.pfx
+*.p12

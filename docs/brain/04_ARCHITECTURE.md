@@ -1,0 +1,19 @@
+# Architecture
+
+Organize by responsibility as features arrive. The browser entry point wires dependencies and owns teardown. The simulation accepts commands, map data and elapsed simulation steps. It produces state plus transient events such as damage or pickup. The Three.js view reads state and places meshes using WebGL and an isometric orthographic camera. HTML controls submit commands and the HUD reads a summary. Audio consumes events once.
+
+| Owner | Data and responsibility |
+| --- | --- |
+| Lifecycle and clock | Screen state, run creation and reset, pause and tick scheduling |
+| Input adapter and movement | Convert keyboard and pointer events to intent, then apply movement rules in world coordinates |
+| World and collision | Map bounds, obstacle shapes, spawn locations and walkability derived from the same layout |
+| Player and enemies | Entity IDs, positions and vitals. Enemy decisions consume navigation results. |
+| Combat | Validate attack intent, query hits, apply damage and issue defeat events |
+| Inventory and upgrades | Resource balances, purchase validation and run modifiers |
+| Progress and storage | Award unlocks at defined milestones and serialize enduring records through a storage adapter |
+| Presentation and assets | Three.js scene and camera, shared resources, DOM screens and sound playback |
+| Tests | Construct simulation state directly and substitute clocks, input and storage |
+
+**Trade-offs.** A fixed step makes movement and timers reproducible but requires an accumulator. Planar collision and a navigation grid are understandable at the cost of limited vertical gameplay. A plain run-state object and direct function calls keep the order of operations visible. Introduce a broader entity framework only if a concrete complexity problem warrants a new decision.
+
+For a significant change, record the context, alternatives, trade-offs, status and developer decision in [the decisions directory](../decisions/). Update the affected specification after approval.
