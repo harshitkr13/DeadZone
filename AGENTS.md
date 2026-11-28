@@ -2,9 +2,9 @@
 
 1. Read [the project brain](docs/brain/brain.md) and the specifications relevant to the task.
 2. Inspect the actual files, Git state and outstanding edits before planning a change.
-3. Work exclusively within the phase the developer has approved. Phase 01 is at the Git baseline checkpoint. Wait for explicit approval of the baseline commit before proceeding with foundation setup.
-4. Explain the approach before significant changes. Obtain explicit approval before generating substantive implementation code.
-5. Preserve human ownership of core implementation. Default to teaching, pseudocode, interface suggestions, debugging and review.
+3. Work exclusively within the phase the developer has approved. Phase 01 is approved on the local technical foundation branch. Codex implements approved work, tests it, debugs defects and maintains its records. Phase 02 requires independent review and explicit approval.
+4. Explain the approach before significant changes. The developer approves phase scope and significant design decisions.
+5. Attribute Codex-generated source and assets accurately. The developer reviews results, provides gameplay feedback and authorizes Git operations.
 6. Bring requirement changes to the developer for approval and record the decision.
 7. Justify each new dependency. Changes to the approved stack require approval.
 8. Keep modules focused and maintainable. Prefer simple functions and explicit data flow.

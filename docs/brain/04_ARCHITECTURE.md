@@ -1,6 +1,6 @@
 # Architecture
 
-Organize by responsibility as features arrive. The browser entry point wires dependencies and owns teardown. The simulation accepts commands, map data and elapsed simulation steps. It produces state plus transient events such as damage or pickup. The Three.js view reads state and places meshes using WebGL and an isometric orthographic camera. HTML controls submit commands and the HUD reads a summary. Audio consumes events once.
+The Phase 01 shell provides the viewport and development label. The browser entry mounts the smoke test and registers hot-reload cleanup. The scene owns its renderer, resize handlers and GPU resources. The camera bounds module has no browser dependencies. Organize by responsibility as features arrive. The browser entry point wires dependencies and owns teardown. The simulation accepts commands, map data and elapsed simulation steps. It produces state plus transient events such as damage or pickup. The Three.js view reads state and places meshes using WebGL and an isometric orthographic camera. HTML controls submit commands and the HUD reads a summary. Audio consumes events once.
 
 | Owner | Data and responsibility |
 | --- | --- |

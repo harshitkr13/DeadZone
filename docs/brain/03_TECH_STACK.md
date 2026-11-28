@@ -13,4 +13,4 @@
 | ESLint, Prettier and GitHub Actions | Share lint and formatting rules and run repeatable checks on approved repository changes. |
 | Blender or original procedural geometry | Retain editable sources and document ownership. |
 
-Use npm and retain package-lock.json. Develop on Windows using Google Chrome as the primary browser. Check compatibility in Microsoft Edge and Firefox. Select and record mutually compatible stable versions during foundation setup. Record significant additions with their cost, purpose and developer approval.
+Use npm and retain package-lock.json. Develop on Windows using Google Chrome as the primary browser. Check compatibility in Microsoft Edge and Firefox. The foundation pins direct packages and uses the npm lockfile. The supported Node.js line is 22.13+ within major version 22, also used by CI. Direct Node declarations support the tooling and test files. See the [Phase 01 report](../phase-reports/01-technical-foundation.md) for installed versions and verification. Record significant additions with their cost, purpose and developer approval.
