@@ -1,0 +1,97 @@
+import { createInputManager } from "../input/inputManager";
+import { createDevelopmentScene } from "../rendering/developmentScene";
+import { createDiagnostics } from "../ui/developmentDiagnostics";
+import { GameRuntime } from "./gameRuntime";
+
+const mounted = new WeakMap<HTMLElement, () => void>();
+type DebugWindow = Window & { render_game_to_text?: () => string };
+
+export function mountGame(host: HTMLElement) {
+  mounted.get(host)?.();
+  const events = new AbortController();
+  const options = { signal: events.signal };
+  const errorMessage = document.createElement("p");
+  errorMessage.setAttribute("role", "alert");
+
+  let scene: ReturnType<typeof createDevelopmentScene> | undefined;
+  let input: ReturnType<typeof createInputManager> | undefined;
+  let diagnostics: ReturnType<typeof createDiagnostics> | undefined;
+  const debugWindow: DebugWindow = window;
+
+  const game = new GameRuntime({
+    scheduler: {
+      request: (callback) => window.requestAnimationFrame(callback),
+      cancel: (id) => window.cancelAnimationFrame(id),
+    },
+    draw: (rotation) => scene?.draw(rotation),
+    publish: (current) => diagnostics?.update(current),
+    clearInput: () => input?.clear(),
+    endInputStep: () => input?.endStep(),
+    release() {
+      try {
+        events.abort();
+      } finally {
+        try {
+          input?.dispose();
+        } finally {
+          scene?.dispose();
+        }
+      }
+    },
+    reportError(error) {
+      console.error("DeadZone runtime failed", error);
+      errorMessage.textContent =
+        "DeadZone could not run the scene. Check that WebGL 2 is available, then reload.";
+      host.append(errorMessage);
+    },
+  });
+
+  function readState() {
+    return JSON.stringify({
+      state: game.state,
+      ticks: game.ticks,
+      seconds: game.seconds,
+      rotation: game.rotation,
+      fps: game.fps,
+      frameMs: game.frameMs,
+      canResume: game.canResume,
+      input: input?.pointer(),
+      heldKeys: input?.heldCodes() ?? [],
+      axes: "Y up, XZ ground. Pointer coordinates are canvas-relative CSS pixels.",
+    });
+  }
+
+  function dispose() {
+    game.dispose();
+    diagnostics?.dispose();
+    errorMessage.remove();
+    if (debugWindow.render_game_to_text === readState)
+      delete debugWindow.render_game_to_text;
+    if (mounted.get(host) === dispose) mounted.delete(host);
+  }
+
+  mounted.set(host, dispose);
+  if (import.meta.env.DEV) debugWindow.render_game_to_text = readState;
+  game.start(() => {
+    diagnostics = createDiagnostics(host, {
+      toggle: () => game.togglePause(),
+      restart: () => game.restart(),
+    });
+    scene = createDevelopmentScene(host, {
+      resized: () => {
+        if (game.state === "paused") game.redraw();
+      },
+      context: (available) => game.setContextAvailable(available),
+    });
+    input = createInputManager(scene.canvas, window, () => game.togglePause());
+    game.setHidden(document.hidden);
+    document.addEventListener(
+      "visibilitychange",
+      () => game.setHidden(document.hidden),
+      options,
+    );
+    window.addEventListener("blur", () => game.pause(), options);
+  });
+  if (game.state === "paused") game.redraw();
+  return dispose;
+}

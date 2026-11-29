@@ -1,5 +1,13 @@
 # Game engine
 
+## Phase 02 runtime
+
+The runtime initializes once and starts running when visible with an available WebGL context. Pause cancels the frame request and clears input and timing. Resume starts a fresh frame baseline. Restart clears simulation and timing and starts running when visible with a context. Error and disposed states reject resume, restart and start. Dispose is idempotent from every state. Focus loss pauses and clears input. A hidden document additionally blocks resume until it is visible. WebGL loss blocks resume until restoration redraws the held state. Recovery requires explicit resume.
+
+A monotonic browser frame timestamp enters in milliseconds. Simulation runs in seconds at 60 Hz. The clock accepts at most 0.25 seconds per frame and stops at five ticks per frame. It discards excess whole ticks and retains the fractional remainder. The first valid frame after each reset establishes a baseline. Presentation uses the latest completed tick. See the [Phase 02 report](../phase-reports/02-core-game-engine.md) for verification and input semantics.
+
+## Planned gameplay lifecycle
+
 Proposed lifecycle: menu → playing → upgrade break → playing, with pause, victory and defeat transitions. Remember the previous active screen across pause. Restart creates fresh run state. App-level settings and loaded shared assets survive run reset.
 
 Use the browser animation callback for presentation and a fixed simulation interval for gameplay. Accumulate elapsed time, advance bounded steps, then render the latest snapshot. Discard excess backlog after a long suspension. On focus loss pause and clear held inputs. Reset accumulated time on resume.

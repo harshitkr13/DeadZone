@@ -2,7 +2,7 @@
 
 DeadZone is a planned single-player, isometric 3D survival game for the browser. Players fight waves, collect resources between encounters and choose upgrades to survive the next wave.
 
-**Project status** — Phase 01 tooling is in place. The browser renders the isometric procedural smoke test. Phase 01 passed final code review and awaits local commit authorization.
+**Project status** — Phase 01 is merged. The Phase 02 development runtime animates the isometric cube and has passed local engineering review.
 
 Start with the [project brain](docs/brain/brain.md) for scope and design, the [roadmap](docs/brain/15_DEVELOPMENT_ROADMAP.md) for delivery order and [AGENTS.md](AGENTS.md) for collaboration rules. Codex implements approved phases. The developer reviews decisions and authorizes phase transitions and Git operations.
 
@@ -28,4 +28,6 @@ Open the local URL printed by Vite. Chrome is the primary development browser. E
 | `npm run build` | Build the site into `dist/`. |
 | `npm run preview` | Serve the production build locally. |
 
-See the [Phase 01 implementation report](docs/phase-reports/01-technical-foundation.md) for the camera policy and verification results.
+Use the diagnostic panel to pause, resume or restart. Escape toggles pause outside interactive controls. The runtime pauses when the window loses focus, the tab becomes hidden or WebGL is lost. Resume explicitly once the tab is visible and WebGL is ready.
+
+See the [Phase 02 report](docs/phase-reports/02-core-game-engine.md) for timing, input and verification. The [Phase 01 report](docs/phase-reports/01-technical-foundation.md) records the rendering baseline.
