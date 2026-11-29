@@ -1,8 +1,10 @@
 import "./styles/main.css";
-import { mountDevelopmentScene } from "./rendering/developmentScene";
+import { mountGame } from "./core/mountGame";
+
 const host = document.querySelector<HTMLElement>("#viewport");
 if (!host) throw new Error("DeadZone viewport is missing");
-const dispose = mountDevelopmentScene(host);
+
+const dispose = mountGame(host);
 if (import.meta.hot) {
   import.meta.hot.accept();
   import.meta.hot.dispose(dispose);

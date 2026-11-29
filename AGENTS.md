@@ -2,7 +2,7 @@
 
 1. Read [the project brain](docs/brain/brain.md) and the specifications relevant to the task.
 2. Inspect the actual files, Git state and outstanding edits before planning a change.
-3. Work exclusively within the phase the developer has approved. Phase 01 is approved on the local technical foundation branch. Codex implements approved work, tests it, debugs defects and maintains its records. Phase 02 requires independent review and explicit approval.
+3. Work exclusively within the phase the developer has approved. Phase 02 is authorized on the local core game engine branch. Codex implements approved work, tests it, debugs defects and maintains its records. Phase 03 requires independent review and explicit approval.
 4. Explain the approach before significant changes. The developer approves phase scope and significant design decisions.
 5. Attribute Codex-generated source and assets accurately. The developer reviews results, provides gameplay feedback and authorizes Git operations.
 6. Bring requirement changes to the developer for approval and record the decision.

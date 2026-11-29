@@ -1,6 +1,6 @@
 # DeadZone project brain
 
-Phase 00 is complete and reviewed. The approved baseline is on private GitHub. Phase 01 tooling is on the local development branch. Codex implemented the Phase 01 rendering smoke test under revised authorization. Phase 01 passed final code review and awaits local commit authorization. The numbered specifications record the approved scope and platform choices. Unconfirmed bindings, encounter rules and tuning remain proposals.
+Phase 00 is complete and reviewed. The approved baseline is on private GitHub. Phase 01 is merged and its hosted CI passed. The Phase 02 core game engine is on the local development branch and has passed local engineering review. See the [Phase 02 report](../phase-reports/02-core-game-engine.md). The numbered specifications record the approved scope and platform choices. Unconfirmed bindings, encounter rules and tuning remain proposals.
 
 ## Specifications
 
