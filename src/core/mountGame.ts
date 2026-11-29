@@ -23,7 +23,16 @@ export function mountGame(host: HTMLElement) {
       request: (callback) => window.requestAnimationFrame(callback),
       cancel: (id) => window.cancelAnimationFrame(id),
     },
-    draw: (rotation) => scene?.draw(rotation),
+    draw: (player, elapsed, reset) => scene?.draw(player, elapsed, reset),
+    command: () => {
+      const held = (code: string) => Number(input?.isHeld(code) ?? false);
+      return {
+        right: held("KeyD") - held("KeyA"),
+        forward: held("KeyW") - held("KeyS"),
+        sprint: !!(held("ShiftLeft") || held("ShiftRight")),
+        aim: scene?.aim(input?.pointer()),
+      };
+    },
     publish: (current) => diagnostics?.update(current),
     clearInput: () => input?.clear(),
     endInputStep: () => input?.endStep(),
@@ -51,7 +60,7 @@ export function mountGame(host: HTMLElement) {
       state: game.state,
       ticks: game.ticks,
       seconds: game.seconds,
-      rotation: game.rotation,
+      player: game.player,
       fps: game.fps,
       frameMs: game.frameMs,
       canResume: game.canResume,

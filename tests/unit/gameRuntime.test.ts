@@ -48,7 +48,11 @@ it("starts once, updates before drawing, and measures wall-clock FPS over a samp
   expect(game.frameMs).toBeCloseTo(1000 / 60);
   expect(game.ticks).toBe(30);
   expect(ports.endInputStep).toHaveBeenCalledTimes(30);
-  expect(ports.draw).toHaveBeenLastCalledWith(game.rotation);
+  expect(ports.draw).toHaveBeenLastCalledWith(
+    game.player,
+    expect.any(Number),
+    false,
+  );
 });
 
 it("pauses, ignores stale callbacks and resumes without processing the pause interval", () => {
@@ -89,7 +93,7 @@ it("requires explicit resume after visibility or context recovery, including man
   game.setContextAvailable(true);
   expect(game.state).toBe("paused");
   expect(pending.size).toBe(0);
-  expect(ports.draw).toHaveBeenCalledWith(game.rotation);
+  expect(ports.draw).toHaveBeenCalledWith(game.player, 0, true);
 });
 
 it("restarts in place with a single chain, blocks running while hidden and disposes once", () => {
@@ -103,7 +107,7 @@ it("restarts in place with a single chain, blocks running while hidden and dispo
   game.restart();
   expect(game.state).toBe("running");
   expect(game.seconds).toBe(0);
-  expect(game.rotation).toBe(0);
+  expect(game.player.x).toBe(0);
   expect(pending.size).toBe(1);
   game.setHidden(true);
   game.restart();
@@ -170,7 +174,7 @@ it("stops immediately on context loss while running and restores the held simula
   game.start(() => {});
   frame(10);
   frame(30);
-  const rotation = game.rotation;
+  const player = game.player;
   game.setContextAvailable(false);
   expect(game.state).toBe("paused");
   expect(pending.size).toBe(0);
@@ -178,11 +182,11 @@ it("stops immediately on context loss while running and restores the held simula
   game.redraw();
   expect(ports.draw).toHaveBeenCalledTimes(drawCount);
   game.setContextAvailable(true);
-  expect(ports.draw).toHaveBeenLastCalledWith(rotation);
+  expect(ports.draw).toHaveBeenLastCalledWith(player, 0, false);
   expect(game.state).toBe("paused");
   game.resume();
   frame(100000);
-  expect(game.rotation).toBe(rotation);
+  expect(game.player).toEqual(player);
 });
 
 it.each(["dispose", "restart"] as const)(
@@ -233,4 +237,32 @@ it("reports the original frame failure even if cleanup throws", () => {
   } finally {
     log.mockRestore();
   }
+});
+it("holds authoritative position across context loss and skips inactive time", () => {
+  const { game, frame, ports } = fixture();
+  Object.assign(ports, {
+    command: () => ({ right: 1, forward: 0, sprint: true }),
+  });
+  game.start(() => {});
+  frame(0);
+  frame(50);
+  const held = game.player;
+  expect(held.x).toBeGreaterThan(0);
+  expect(held.stamina).toBeLessThan(100);
+  game.setContextAvailable(false);
+  game.setContextAvailable(true);
+  expect(game.player).toEqual(held);
+  game.resume();
+  frame(9000);
+  expect(game.player).toEqual(held);
+  frame(9020);
+  expect(game.player.x).toBeGreaterThan(held.x);
+  game.restart();
+  expect(game.player).toMatchObject({
+    x: 0,
+    z: 0,
+    health: 100,
+    stamina: 100,
+    sprinting: false,
+  });
 });

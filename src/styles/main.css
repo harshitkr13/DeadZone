@@ -63,3 +63,29 @@ body {
 .development-controls button:disabled {
   opacity: 0.55;
 }
+.vitals {
+  display: grid;
+  grid-template-columns: 4rem minmax(3rem, 1fr) 4rem;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.25rem;
+}
+.vitals progress {
+  width: 100%;
+  accent-color: #5ecab6;
+}
+.vitals:nth-child(2) progress {
+  accent-color: #edbd68;
+}
+.development-label {
+  background: #222c2d;
+  color: #ffdfa6;
+  padding: 0.45rem 0.8rem;
+  font-weight: 700;
+}
+#viewport [role="alert"] {
+  position: absolute;
+  top: 0;
+  background: #171a1e;
+  padding: 0.6rem;
+}

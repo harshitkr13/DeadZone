@@ -28,7 +28,11 @@ export function createInputManager(
       key.repeat ||
       !key.code ||
       held.has(key.code) ||
-      target?.closest?.(CONTROL_SELECTOR)
+      (target?.closest?.(CONTROL_SELECTOR) &&
+        !(
+          target.closest("button") &&
+          /^(Key[WASD]|ShiftLeft|ShiftRight)$/.test(key.code)
+        ))
     )
       return;
     if (
@@ -65,7 +69,12 @@ export function createInputManager(
     }
     pointer.x = x;
     pointer.y = y;
-    pointer.inside = x >= 0 && y >= 0 && x < bounds.width && y < bounds.height;
+    pointer.inside =
+      (event.type !== "pointerup" || event.target === surface) &&
+      x >= 0 &&
+      y >= 0 &&
+      x < bounds.width &&
+      y < bounds.height;
     pointer.buttons =
       input.type === "pointerdown" && pointer.inside
         ? input.buttons

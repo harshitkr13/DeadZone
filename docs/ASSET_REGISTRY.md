@@ -8,3 +8,5 @@ Phase 00 introduced no assets. Register each model, texture, animation, sound, f
 | Smoke-test box | Codex, procedural 1.6-unit cube, amber material and Phase 02 fixed-tick spin | src/rendering/developmentScene.ts and src/simulation/developmentSimulation.ts | Original project parameters using Three.js primitives | Disclose AI authorship | Phase 02 review pending |
 
 The developer reviews evidence before inclusion. Record derivatives and their source IDs so credits and release contents can be reconciled.
+
+Phase 03 procedural assets were authored by Codex under developer authorization using Three.js primitives. The player uses a teal tapered body, yellow helmet and pale facing stripe. Salvage Yard uses a paved slab, lane markings, perimeter curbs, banded crates, barriers and walls. Geometry and solid placements are generated locally from source. No external art inputs.

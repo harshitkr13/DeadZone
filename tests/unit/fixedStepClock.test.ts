@@ -1,9 +1,6 @@
 import { expect, it } from "vitest";
 import { FixedStepClock } from "../../src/core/fixedStepClock";
-import {
-  DevelopmentSimulation,
-  CUBE_RADIANS_PER_SECOND,
-} from "../../src/simulation/developmentSimulation";
+import { PlayerWorldSimulation } from "../../src/simulation/playerWorldSimulation";
 
 it("ignores invalid, zero elapsed and backwards samples while retaining the last valid timestamp", () => {
   const clock = new FixedStepClock();
@@ -19,19 +16,20 @@ it("ignores invalid, zero elapsed and backwards samples while retaining the last
 });
 
 it.each([30, 60, 120])(
-  "advances the same 60 ticks and quarter turn at %i rendered FPS",
+  "advances the same 60 ticks and walking distance at %i rendered FPS",
   (fps) => {
     const clock = new FixedStepClock();
-    const sim = new DevelopmentSimulation(clock.stepSeconds);
+    const sim = new PlayerWorldSimulation(clock.stepSeconds);
     for (let frame = 0; frame <= fps; frame++) {
       const steps = clock.advance((frame * 1000) / fps);
-      for (let i = 0; i < steps; i++) sim.step();
+      for (let i = 0; i < steps; i++)
+        sim.step({ right: 1, forward: 0, sprint: false });
     }
     expect(sim.ticks).toBe(60);
     expect(sim.seconds).toBe(1);
-    expect(sim.rotation).toBeCloseTo(CUBE_RADIANS_PER_SECOND);
+    expect(Math.hypot(sim.player.x, sim.player.z)).toBeCloseTo(4);
     sim.reset();
-    expect([sim.ticks, sim.seconds, sim.rotation]).toEqual([0, 0, 0]);
+    expect([sim.ticks, sim.seconds, sim.player.x]).toEqual([0, 0, 0]);
   },
 );
 
