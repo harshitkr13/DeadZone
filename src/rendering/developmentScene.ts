@@ -6,10 +6,17 @@ import {
   Mesh,
   MeshStandardMaterial,
   OrthographicCamera,
-  PlaneGeometry,
+  CylinderGeometry,
+  Group,
+  Raycaster,
+  Plane,
+  Vector2,
+  Vector3,
   Scene,
   WebGLRenderer,
 } from "three";
+import { yard } from "../world/salvageYard";
+import type { Player } from "../simulation/playerWorldSimulation";
 import { cameraBounds, pixelRatio } from "./viewport";
 
 export function createDevelopmentScene(
@@ -20,10 +27,7 @@ export function createDevelopmentScene(
   },
 ) {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute(
-    "aria-label",
-    "Isometric amber box on a slate ground plane",
-  );
+  canvas.setAttribute("aria-label", "Salvage Yard arena and player");
   canvas.setAttribute("role", "img");
   const message = document.createElement("p");
   message.setAttribute("role", "alert");
@@ -36,7 +40,29 @@ export function createDevelopmentScene(
 
   let renderer: WebGLRenderer | undefined;
   let observer: ResizeObserver | undefined;
-  let box: Mesh | undefined;
+  const actor = new Group();
+  const ray = new Raycaster(),
+    ground = new Plane(new Vector3(0, 1, 0), 0),
+    hit = new Vector3(),
+    ndc = new Vector2();
+  let centerX = 0,
+    centerZ = 0;
+  function aim(pointer?: { inside: boolean; x: number; y: number }) {
+    if (!pointer?.inside || lost || disposed || !lastWidth) return;
+    const bounds = canvas.getBoundingClientRect();
+    if (
+      !bounds.width ||
+      !bounds.height ||
+      ![pointer.x, pointer.y].every(Number.isFinite)
+    )
+      return;
+    ndc.set(
+      (2 * pointer.x) / bounds.width - 1,
+      1 - (2 * pointer.y) / bounds.height,
+    );
+    ray.setFromCamera(ndc, camera);
+    if (ray.ray.intersectPlane(ground, hit)) return { x: hit.x, z: hit.z };
+  }
   const resources: Array<{ dispose(): void }> = [];
   let disposed = false;
   let lost = false;
@@ -73,8 +99,8 @@ export function createDevelopmentScene(
     events.context(true);
   }
 
-  function draw(rotation: number) {
-    if (disposed || lost || !renderer || !box) return;
+  function draw(player: Player, elapsed: number, reset: boolean) {
+    if (disposed || lost || !renderer) return;
     const ratio = pixelRatio(window.devicePixelRatio);
     if (needsResize || ratio !== lastRatio) {
       const { clientWidth: width, clientHeight: height } = host;
@@ -90,7 +116,14 @@ export function createDevelopmentScene(
       }
       needsResize = false;
     }
-    box.rotation.y = rotation;
+    actor.position.set(player.x, 0, player.z);
+    actor.rotation.y = player.facing;
+    const alpha = reset ? 1 : -Math.expm1(-8 * elapsed);
+    const limit = yard.half - 1.8;
+    centerX += (Math.max(-limit, Math.min(limit, player.x)) - centerX) * alpha;
+    centerZ += (Math.max(-limit, Math.min(limit, player.z)) - centerZ) * alpha;
+    camera.position.set(centerX + 10, 10, centerZ + 10);
+    camera.updateMatrixWorld();
     renderer.render(scene, camera);
   }
 
@@ -117,21 +150,75 @@ export function createDevelopmentScene(
 
   try {
     renderer = new WebGLRenderer({ canvas, antialias: true });
-    const floorGeometry = new PlaneGeometry(6, 6);
-    resources.push(floorGeometry);
-    const floorMaterial = new MeshStandardMaterial({ color: 0x64757a });
-    resources.push(floorMaterial);
-    const floor = new Mesh(floorGeometry, floorMaterial);
-    floor.rotation.x = -Math.PI / 2;
-    const boxGeometry = new BoxGeometry(1.6, 1.6, 1.6);
-    resources.push(boxGeometry);
-    const boxMaterial = new MeshStandardMaterial({ color: 0xe4a04a });
-    resources.push(boxMaterial);
-    box = new Mesh(boxGeometry, boxMaterial);
-    box.position.y = 0.8;
+    const unit = new BoxGeometry(1, 1, 1);
+    resources.push(unit);
+    function material(color: number) {
+      const m = new MeshStandardMaterial({ color, roughness: 0.86 });
+      resources.push(m);
+      return m;
+    }
+    const pavement = material(0x596765),
+      stripe = material(0xd5ad58),
+      steel = material(0x465963),
+      timber = material(0xae7250),
+      concrete = material(0x85928d);
+    function block(
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+      h: number,
+      d: number,
+      m: MeshStandardMaterial,
+      parent: Scene | Group = scene,
+    ) {
+      const mesh = new Mesh(unit, m);
+      mesh.scale.set(w, h, d);
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+    }
+    const size = yard.half * 2;
+    block(0, -0.15, 0, size, 0.3, size, pavement);
+    for (const side of [-1, 1]) {
+      block(side * (yard.half + 0.1), 0.18, 0, 0.2, 0.36, size, stripe);
+      block(0, 0.18, side * (yard.half + 0.1), size, 0.36, 0.2, stripe);
+    }
+    for (let lane = -15; lane <= 15; lane += 5)
+      for (const offset of [-2, 2])
+        block(offset, 0.006, lane, 0.08, 0.012, 1.5, stripe);
+    for (const s of yard.solids) {
+      block(
+        s.x,
+        s.height / 2,
+        s.z,
+        s.width,
+        s.height,
+        s.depth,
+        s.kind === "crate" ? timber : s.kind === "wall" ? concrete : steel,
+      );
+      for (const side of [-1, 1])
+        block(
+          s.x + side * s.width * 0.32,
+          s.height + 0.012,
+          s.z,
+          0.12,
+          0.024,
+          s.depth,
+          s.kind === "crate" ? steel : stripe,
+        );
+    }
+    const body = new CylinderGeometry(0.29, 0.35, 0.78, 8),
+      head = new CylinderGeometry(0.23, 0.24, 0.32, 8);
+    resources.push(body, head);
+    const torso = new Mesh(body, material(0x189995)),
+      helmet = new Mesh(head, stripe);
+    torso.position.y = 0.39;
+    helmet.position.y = 0.94;
+    actor.add(torso, helmet);
+    block(0, 1.12, 0.15, 0.14, 0.05, 0.48, material(0xfaedc9), actor);
     const sun = new DirectionalLight(0xfff4de, 2.5);
     sun.position.set(2, 6, 4);
-    scene.add(floor, box, new AmbientLight(0xffffff, 0.85), sun);
+    scene.add(actor, new AmbientLight(0xffffff, 0.85), sun);
     canvas.addEventListener("webglcontextlost", contextLost);
     canvas.addEventListener("webglcontextrestored", contextRestored);
     host.append(canvas);
@@ -142,5 +229,5 @@ export function createDevelopmentScene(
     dispose();
     throw error;
   }
-  return { canvas, draw, dispose };
+  return { canvas, draw, aim, dispose };
 }

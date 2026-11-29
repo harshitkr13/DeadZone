@@ -1,6 +1,7 @@
 import { SIMULATION_HZ } from "../core/fixedStepClock";
 import type { GameRuntime } from "../core/gameRuntime";
 
+import { config } from "../simulation/playerWorldSimulation";
 export function createDiagnostics(
   host: HTMLElement,
   controls: { toggle(): void; restart(): void },
@@ -18,7 +19,22 @@ export function createDiagnostics(
   buttons.className = "development-controls";
   buttons.append(pause, restart);
   const hint = document.createElement("small");
-  hint.textContent = "Esc toggles pause outside controls.";
+  hint.textContent = "WASD move / Shift sprint / Mouse aim / Esc pause";
+  function meter(name: string, max: number) {
+    const label = document.createElement("label"),
+      bar = document.createElement("progress"),
+      value = document.createElement("span");
+    bar.max = max;
+    label.className = "vitals";
+    label.append(name, bar, value);
+    panel.append(label);
+    return (current: number) => {
+      bar.value = current;
+      value.textContent = Math.ceil(current) + " / " + max;
+    };
+  }
+  const health = meter("Health", config.health),
+    stamina = meter("Stamina", config.stamina);
   panel.append(readout, buttons, hint);
   host.append(panel);
 
@@ -30,6 +46,9 @@ export function createDiagnostics(
 
   return {
     update(game: GameRuntime) {
+      const player = game.player;
+      health(player.health);
+      stamina(player.stamina);
       const measured =
         game.fps === null
           ? "— FPS · — ms"

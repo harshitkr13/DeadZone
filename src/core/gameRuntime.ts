@@ -1,5 +1,9 @@
 import { FixedStepClock } from "./fixedStepClock";
-import { DevelopmentSimulation } from "../simulation/developmentSimulation";
+import {
+  type Command,
+  type Player,
+  PlayerWorldSimulation,
+} from "../simulation/playerWorldSimulation";
 
 export type GameState =
   "initializing" | "running" | "paused" | "error" | "disposed";
@@ -11,7 +15,8 @@ export interface FrameScheduler {
 
 interface RuntimePorts {
   scheduler: FrameScheduler;
-  draw(rotation: number): void;
+  draw(player: Player, elapsed: number, reset: boolean): void;
+  command?(): Command;
   publish(game: GameRuntime): void;
   clearInput(): void;
   endInputStep(): void;
@@ -21,7 +26,7 @@ interface RuntimePorts {
 
 export class GameRuntime {
   #clock = new FixedStepClock();
-  #simulation = new DevelopmentSimulation(this.#clock.stepSeconds);
+  #simulation = new PlayerWorldSimulation(this.#clock.stepSeconds);
   #state: GameState = "initializing";
   #frame: number | undefined;
   #generation = 0;
@@ -46,8 +51,8 @@ export class GameRuntime {
   get seconds() {
     return this.#simulation.seconds;
   }
-  get rotation() {
-    return this.#simulation.rotation;
+  get player() {
+    return this.#simulation.player;
   }
   get fps() {
     return this.#fps;
@@ -140,7 +145,7 @@ export class GameRuntime {
     )
       return;
     try {
-      this.ports.draw(this.rotation);
+      this.ports.draw(this.player, 0, this.ticks === 0);
     } catch (error) {
       this.fail(error);
     }
@@ -202,11 +207,15 @@ export class GameRuntime {
     try {
       const updates = this.#clock.advance(timestamp);
       for (let i = 0; i < updates; i++) {
-        this.#simulation.step();
+        this.#simulation.step(this.ports.command?.());
         this.ports.endInputStep();
         if (generation !== this.#generation) return;
       }
-      this.ports.draw(this.rotation);
+      this.ports.draw(
+        this.player,
+        Math.min(this.#clock.elapsedSeconds, 0.25),
+        this.ticks === 0,
+      );
       if (generation !== this.#generation) return;
       const elapsed = this.#clock.elapsedSeconds;
       if (elapsed > 0) {

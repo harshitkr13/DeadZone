@@ -54,6 +54,7 @@ it("uses canvas-relative coordinates and clears buttons on release, cancellation
   pointer(surface, "pointerdown", 1);
   expect(input.pointer()).toEqual({ x: 30, y: 30, inside: true, buttons: 1 });
   pointer(target, "pointerup", 0);
+  expect(input.pointer().inside).toBe(false);
   expect(input.pointer().buttons).toBe(0);
   pointer(surface, "pointerdown", 1);
   pointer(surface, "lostpointercapture", 1);
@@ -109,4 +110,13 @@ it("delivers an edge on only the first step in a multi-tick frame and clears inp
   game.pause();
   expect(input.isHeld("KeyA")).toBe(false);
   game.dispose();
+});
+it("accepts movement with a focused button while preserving Escape for the control", () => {
+  const { target, input, escape } = fixture();
+  Object.assign(target, { closest: () => target });
+  key(target, "keydown", "KeyW");
+  key(target, "keydown", "Escape");
+  expect(input.isHeld("KeyW")).toBe(true);
+  expect(escape).not.toHaveBeenCalled();
+  input.dispose();
 });
