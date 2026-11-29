@@ -15,6 +15,7 @@ import {
   Scene,
   WebGLRenderer,
 } from "three";
+import { target } from "../combat/combat";
 import { yard } from "../world/salvageYard";
 import type { Player } from "../simulation/playerWorldSimulation";
 import { cameraBounds, pixelRatio } from "./viewport";
@@ -40,6 +41,7 @@ export function createDevelopmentScene(
 
   let renderer: WebGLRenderer | undefined;
   let observer: ResizeObserver | undefined;
+  let beacon: Mesh, tracer: Mesh, impact: Mesh, muzzle: Mesh;
   const actor = new Group();
   const ray = new Raycaster(),
     ground = new Plane(new Vector3(0, 1, 0), 0),
@@ -116,6 +118,30 @@ export function createDevelopmentScene(
       }
       needsResize = false;
     }
+    const { shot, flash, health } = player.combat;
+    beacon.scale.y = health > 0 ? 1 : 0.14;
+    beacon.position.y = beacon.scale.y * 0.55;
+    tracer.visible = impact.visible = muzzle.visible = !!shot && flash > 0;
+    if (shot && flash > 0) {
+      tracer.position.set(
+        (shot.x + shot.endX) / 2,
+        0.68,
+        (shot.z + shot.endZ) / 2,
+      );
+      tracer.scale.set(
+        0.035,
+        0.035,
+        Math.hypot(shot.endX - shot.x, shot.endZ - shot.z),
+      );
+      tracer.rotation.y = Math.atan2(shot.dx, shot.dz);
+      impact.position.set(shot.endX, 0.68, shot.endZ);
+      impact.visible = shot.kind !== "miss";
+      muzzle.position.set(
+        shot.x + shot.dx * 0.45,
+        0.68,
+        shot.z + shot.dz * 0.45,
+      );
+    }
     actor.position.set(player.x, 0, player.z);
     actor.rotation.y = player.facing;
     const alpha = reset ? 1 : -Math.expm1(-8 * elapsed);
@@ -176,6 +202,7 @@ export function createDevelopmentScene(
       mesh.scale.set(w, h, d);
       mesh.position.set(x, y, z);
       parent.add(mesh);
+      return mesh;
     }
     const size = yard.half * 2;
     block(0, -0.15, 0, size, 0.3, size, pavement);
@@ -216,6 +243,18 @@ export function createDevelopmentScene(
     helmet.position.y = 0.94;
     actor.add(torso, helmet);
     block(0, 1.12, 0.15, 0.14, 0.05, 0.48, material(0xfaedc9), actor);
+    block(0, 0.68, 0.38, 0.16, 0.15, 0.45, steel, actor);
+    const drum = new CylinderGeometry(target.radius, target.radius, 1.1, 32);
+    resources.push(drum);
+    beacon = new Mesh(drum, material(0xf06c53));
+    beacon.position.set(target.x, 0.55, target.z);
+    scene.add(beacon);
+    const bright = material(0xffdc84);
+    bright.emissive.setHex(0xd88b21);
+    tracer = block(0, 0, 0, 1, 1, 1, bright);
+    impact = block(0, 0, 0, 0.19, 0.19, 0.19, bright);
+    muzzle = block(0, 0, 0, 0.12, 0.12, 0.12, bright);
+    tracer.visible = impact.visible = muzzle.visible = false;
     const sun = new DirectionalLight(0xfff4de, 2.5);
     sun.position.set(2, 6, 4);
     scene.add(actor, new AmbientLight(0xffffff, 0.85), sun);

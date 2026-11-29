@@ -5,15 +5,22 @@ export function createInputManager(
   surface: Pick<HTMLElement, "getBoundingClientRect"> & EventTarget,
   windowTarget: EventTarget,
   onEscape: () => void,
+  projectPress?: (pointer: {
+    inside: boolean;
+    x: number;
+    y: number;
+  }) => { x: number; z: number } | undefined,
 ) {
   const events = new AbortController();
   const options = { signal: events.signal };
   const held = new Set<string>();
   const pressed = new Set<string>();
+  let fire: { x: number; z: number } | undefined;
   let pointerId: number | undefined;
   const pointer = { x: 0, y: 0, inside: false, buttons: 0 };
 
   function clear() {
+    fire = undefined;
     held.clear();
     pressed.clear();
     pointerId = undefined;
@@ -31,7 +38,7 @@ export function createInputManager(
       (target?.closest?.(CONTROL_SELECTOR) &&
         !(
           target.closest("button") &&
-          /^(Key[WASD]|ShiftLeft|ShiftRight)$/.test(key.code)
+          /^(Key[WASDR]|ShiftLeft|ShiftRight)$/.test(key.code)
         ))
     )
       return;
@@ -63,6 +70,7 @@ export function createInputManager(
       pointer.x = 0;
       pointer.y = 0;
       pointer.inside = false;
+      fire = undefined;
       pointer.buttons = 0;
       pointerId = undefined;
       return;
@@ -81,6 +89,8 @@ export function createInputManager(
         : pointerId === undefined
           ? 0
           : input.buttons;
+    if (input.type === "pointerdown" && input.button === 0 && pointer.inside)
+      fire = projectPress?.(pointer);
     pointerId = pointer.buttons ? input.pointerId : undefined;
   }
 
@@ -90,6 +100,7 @@ export function createInputManager(
       (pointerId === undefined ||
         (event as PointerEvent).pointerId === pointerId)
     ) {
+      fire = undefined;
       pointer.buttons = 0;
       pointer.inside = false;
       pointerId = undefined;
@@ -125,7 +136,15 @@ export function createInputManager(
     heldCodes: () => [...held],
     isHeld: (code: string) => held.has(code),
     consumePress: (code: string) => pressed.delete(code),
-    endStep: () => pressed.clear(),
+    consumeFire: () => {
+      const request = fire;
+      fire = undefined;
+      return request;
+    },
+    endStep: () => {
+      pressed.clear();
+      fire = undefined;
+    },
     pointer: () => ({ ...pointer }),
     clear,
     dispose() {

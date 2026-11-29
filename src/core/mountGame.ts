@@ -23,13 +23,18 @@ export function mountGame(host: HTMLElement) {
       request: (callback) => window.requestAnimationFrame(callback),
       cancel: (id) => window.cancelAnimationFrame(id),
     },
-    draw: (player, elapsed, reset) => scene?.draw(player, elapsed, reset),
+    draw: (player, elapsed, reset) => {
+      scene?.draw(player, elapsed, reset);
+      diagnostics?.updateCombat(player.combat);
+    },
     command: () => {
       const held = (code: string) => Number(input?.isHeld(code) ?? false);
       return {
         right: held("KeyD") - held("KeyA"),
         forward: held("KeyW") - held("KeyS"),
         sprint: !!(held("ShiftLeft") || held("ShiftRight")),
+        fire: input?.consumeFire(),
+        reload: input?.consumePress("KeyR"),
         aim: scene?.aim(input?.pointer()),
       };
     },
@@ -92,7 +97,12 @@ export function mountGame(host: HTMLElement) {
       },
       context: (available) => game.setContextAvailable(available),
     });
-    input = createInputManager(scene.canvas, window, () => game.togglePause());
+    input = createInputManager(
+      scene.canvas,
+      window,
+      () => game.togglePause(),
+      (p) => (game.state === "running" ? scene?.aim(p) : undefined),
+    );
     game.setHidden(document.hidden);
     document.addEventListener(
       "visibilitychange",

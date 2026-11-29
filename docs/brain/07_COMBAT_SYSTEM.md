@@ -5,3 +5,7 @@ The MVP starter weapon uses hitscan. Store range, damage, fire interval and ammo
 An accepted shot spends one round and starts a cooldown even on a miss. Reject firing during cooldown, without ammunition, or outside active play. Emit damage and defeat once per resolved target. Apply rewards from the defeat event once. The view can show a brief tracer and play a sound after acceptance.
 
 Test a target behind cover, two aligned targets, an empty inventory, repeated clicks within the interval and simultaneous damage sources. Later phases may add projectile-based weapons through explicit weapon definitions.
+
+## Phase 04 prototype
+
+The semi-automatic Starter Pistol has 12 loaded rounds and 60 spare. A shot costs one round, deals 25 HP, reaches 25 units and imposes a 0.25-second cooldown. A valid manual reload takes precedence over fire and transfers rounds on completion after 1.5 seconds. Cover wins equal-distance contacts. The nonblocking stationary beacon starts at 100 HP. Restart restores the entire encounter.
