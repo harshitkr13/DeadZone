@@ -17,3 +17,5 @@ The browser entry mounts the player and world runtime and registers hot-reload c
 **Trade-offs.** A fixed step makes movement and timers reproducible but requires an accumulator. Planar collision and a navigation grid are understandable at the cost of limited vertical gameplay. A plain run-state object and direct function calls keep the order of operations visible. Introduce a broader entity framework only if a concrete complexity problem warrants a new decision.
 
 For a significant change, record the context, alternatives, trade-offs, status and developer decision in [the decisions directory](../decisions/). Update the affected specification after approval.
+
+Combat belongs to the fixed-step player simulation. Input captures a ground point on canvas press. The scene draws the immutable shot outcome from simulation coordinates. Combat HUD updates are keyed to displayed values.

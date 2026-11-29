@@ -120,3 +120,47 @@ it("accepts movement with a focused button while preserving Escape for the contr
   expect(escape).not.toHaveBeenCalled();
   input.dispose();
 });
+it("retains click-time aim across release and discards it on cancellation or lifecycle clearing", () => {
+  const surface = Object.assign(new EventTarget(), {
+    getBoundingClientRect: () =>
+      ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect,
+  });
+  const win = new EventTarget(),
+    input = createInputManager(
+      surface,
+      win,
+      () => {},
+      (p) => ({ x: p.x, z: p.y }),
+    );
+  const send = (
+    where: EventTarget,
+    type: string,
+    x: number,
+    buttons: number,
+    button = 0,
+  ) =>
+    where.dispatchEvent(
+      Object.assign(new Event(type), {
+        clientX: x,
+        clientY: 10,
+        button,
+        buttons,
+        isPrimary: true,
+        pointerId: 1,
+      }),
+    );
+  send(surface, "pointerdown", 30, 1);
+  send(surface, "pointermove", 50, 1);
+  send(win, "pointerup", 50, 0);
+  expect(input.consumeFire()).toEqual({ x: 30, z: 10 });
+  expect(input.consumeFire()).toBeUndefined();
+  for (const cancel of ["pointercancel", "lostpointercapture", "clear"]) {
+    send(surface, "pointerdown", 30, 1);
+    if (cancel === "clear") input.clear();
+    else send(cancel === "pointercancel" ? win : surface, cancel, 30, 0);
+    expect(input.consumeFire()).toBeUndefined();
+  }
+  send(surface, "pointerdown", 30, 2, 2);
+  expect(input.consumeFire()).toBeUndefined();
+  input.dispose();
+});

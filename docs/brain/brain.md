@@ -1,6 +1,6 @@
 # DeadZone project brain
 
-Phase 00 is complete and reviewed. The approved baseline is on private GitHub. Phase 01 is merged and its hosted CI passed. Phase 02 is merged. The local [Phase 03 player and world](../phase-reports/03-player-world.md) is available for review. See the [Phase 02 report](../phase-reports/02-core-game-engine.md). The numbered specifications record the approved scope and platform choices. Unconfirmed bindings, encounter rules and tuning remain proposals.
+Phase 00 is complete and reviewed. The approved baseline is on private GitHub. Phase 01 is merged and its hosted CI passed. Phase 02 is merged. Phase 03 is merged. The local [Phase 04 combat prototype](../phase-reports/04-combat-system.md) awaits final review. See the [Phase 02 report](../phase-reports/02-core-game-engine.md). The numbered specifications record the approved scope and platform choices. Unconfirmed bindings, encounter rules and tuning remain proposals.
 
 ## Specifications
 

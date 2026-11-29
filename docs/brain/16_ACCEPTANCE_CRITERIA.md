@@ -13,3 +13,5 @@
 Record observations, build identity and failures under [phase reports](../phase-reports/) as work progresses. The [roadmap](15_DEVELOPMENT_ROADMAP.md) defines intermediate exits. An acceptance target is complete only when evidence exists.
 
 Phase 03 engineering evidence covers movement, aim, sprint, world containment, UI and recovery. The developer reviews movement feel and approves the next phase separately.
+
+Phase 04 engineering evidence is recorded in the [combat report](../phase-reports/04-combat-system.md). Developer gameplay feedback and Git approval remain separate.

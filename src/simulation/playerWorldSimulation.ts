@@ -1,3 +1,4 @@
+import { Combat } from "../combat/combat";
 import { move, yard, validateWorld, type Point } from "../world/salvageYard";
 export const config = Object.freeze({
   health: 100,
@@ -17,6 +18,8 @@ export interface Command {
   forward: number;
   sprint: boolean;
   aim?: Point;
+  fire?: Point;
+  reload?: boolean;
 }
 function initial() {
   return {
@@ -29,9 +32,12 @@ function initial() {
     sprinting: false,
   };
 }
-export type Player = Readonly<ReturnType<typeof initial>>;
+export type Player = Readonly<
+  ReturnType<typeof initial> & { combat: Combat["state"] }
+>;
 export class PlayerWorldSimulation {
   #player = initial();
+  #combat = new Combat();
   #delay = 0;
   #exhausted = false;
   ticks = 0;
@@ -40,13 +46,14 @@ export class PlayerWorldSimulation {
       throw RangeError("Invalid timestep");
   }
   get player(): Player {
-    return { ...this.#player };
+    return { ...this.#player, combat: this.#combat.state };
   }
   get seconds() {
     return this.ticks * this.stepSeconds;
   }
   reset() {
     this.#player = initial();
+    this.#combat = new Combat();
     this.#delay = 0;
     this.#exhausted = false;
     this.ticks = 0;
@@ -84,9 +91,11 @@ export class PlayerWorldSimulation {
       }
     } else if (this.#delay > 1e-9) this.#delay = Math.max(0, this.#delay - dt);
     else p.stamina = Math.min(config.stamina, p.stamina + config.regen * dt);
-    if (cmd?.aim) {
-      const dx = cmd.aim.x - p.x,
-        dz = cmd.aim.z - p.z;
+    const aim = cmd?.fire ?? cmd?.aim;
+    this.#combat.step(dt, p, cmd?.fire, cmd?.reload);
+    if (aim) {
+      const dx = aim.x - p.x,
+        dz = aim.z - p.z;
       if (
         Number.isFinite(dx) &&
         Number.isFinite(dz) &&

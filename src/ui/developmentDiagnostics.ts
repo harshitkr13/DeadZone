@@ -1,7 +1,8 @@
 import { SIMULATION_HZ } from "../core/fixedStepClock";
 import type { GameRuntime } from "../core/gameRuntime";
 
-import { config } from "../simulation/playerWorldSimulation";
+import { weapon, target } from "../combat/combat";
+import { config, type Player } from "../simulation/playerWorldSimulation";
 export function createDiagnostics(
   host: HTMLElement,
   controls: { toggle(): void; restart(): void },
@@ -19,7 +20,8 @@ export function createDiagnostics(
   buttons.className = "development-controls";
   buttons.append(pause, restart);
   const hint = document.createElement("small");
-  hint.textContent = "WASD move / Shift sprint / Mouse aim / Esc pause";
+  hint.textContent =
+    "WASD move / Shift sprint / Mouse aim / Click fire / R reload / Esc pause";
   function meter(name: string, max: number) {
     const label = document.createElement("label"),
       bar = document.createElement("progress"),
@@ -35,6 +37,10 @@ export function createDiagnostics(
   }
   const health = meter("Health", config.health),
     stamina = meter("Stamina", config.stamina);
+  const targetMeter = meter("Target", target.health);
+  const ammo = document.createElement("p");
+  ammo.className = "development-readout";
+  panel.append(ammo);
   panel.append(readout, buttons, hint);
   host.append(panel);
 
@@ -44,7 +50,41 @@ export function createDiagnostics(
     signal: events.signal,
   });
 
+  let previousHealth = -1,
+    lastMagazine = -1,
+    lastReserve = -1,
+    lastReload = -1;
+  function updateCombat(c: Player["combat"]) {
+    if (previousHealth !== c.health) {
+      targetMeter(c.health);
+      previousHealth = c.health;
+    }
+    const reloadTenths = Math.ceil(c.reload * 10);
+    if (
+      lastMagazine === c.magazine &&
+      lastReserve === c.reserve &&
+      lastReload === reloadTenths
+    )
+      return;
+    lastMagazine = c.magazine;
+    lastReserve = c.reserve;
+    lastReload = reloadTenths;
+    ammo.textContent =
+      weapon.name +
+      " · " +
+      c.magazine +
+      " loaded / " +
+      c.reserve +
+      " reserve" +
+      (c.reload
+        ? " · Reloading " + (reloadTenths / 10).toFixed(1) + " s"
+        : !c.magazine
+          ? " · Empty"
+          : "") +
+      (c.health === 0 ? " · Target eliminated" : "");
+  }
   return {
+    updateCombat,
     update(game: GameRuntime) {
       const player = game.player;
       health(player.health);
