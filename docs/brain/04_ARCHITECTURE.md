@@ -19,3 +19,5 @@ The browser entry mounts the player and world runtime and registers hot-reload c
 For a significant change, record the context, alternatives, trade-offs, status and developer decision in [the decisions directory](../decisions/). Update the affected specification after approval.
 
 Combat belongs to the fixed-step player simulation. Input captures a ground point on canvas press. The scene draws the immutable shot outcome from simulation coordinates. Combat HUD updates are keyed to displayed values.
+
+PlayerWorldSimulation owns one Pursuer and supplies its damageable state to combat. NavigationGrid derives static clearance from the shared yard. Enemy decisions run on the player fixed step. Scene and HUD consume snapshots.

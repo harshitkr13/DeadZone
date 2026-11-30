@@ -9,3 +9,5 @@ From Phase 01, run type check, lint, formatting check, tests and production buil
 Phase 03 combines deterministic fixed-tick movement and collision tests with real browser input, controlled frame sequences, hardware-rendered screenshots and repeated WebGL recovery checks.
 
 Phase 04 verifies combat rules in pure simulation tests and click-time aim in event-target tests. Browser checks exercise combat at DPR 1 and 2 and compare the target meter with the elimination state on the same rendered frame.
+
+Phase 05 pairs deterministic navigation, evasion and damage-boundary assertions with browser input, viewport, lifecycle and short frame-time checks. See the [verification record](../phase-reports/05-enemy-ai.md).

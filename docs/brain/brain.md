@@ -1,6 +1,6 @@
 # DeadZone project brain
 
-Phase 00 is complete and reviewed. The approved baseline is on private GitHub. Phase 01 is merged and its hosted CI passed. Phase 02 is merged. Phase 03 is merged. The local [Phase 04 combat prototype](../phase-reports/04-combat-system.md) awaits final review. See the [Phase 02 report](../phase-reports/02-core-game-engine.md). The numbered specifications record the approved scope and platform choices. Unconfirmed bindings, encounter rules and tuning remain proposals.
+Phase 00 is complete and reviewed. The approved baseline is on private GitHub. Phase 01 is merged and its hosted CI passed. Phase 02 is merged. Phase 03 is merged. The [Phase 04 combat system](../phase-reports/04-combat-system.md) is merged. See the [Phase 02 report](../phase-reports/02-core-game-engine.md). The numbered specifications record the approved scope and platform choices. Unconfirmed bindings, encounter rules and tuning remain proposals.
 
 ## Specifications
 
@@ -29,3 +29,5 @@ Follow [collaboration rules](../../AGENTS.md). Record material design decisions 
 ## Open decisions
 
 Before measuring the provisional 60 FPS target, document the reference machine. Final performance budgets, exact key bindings, upgrade balance, later map identities, boss placement and unlock order remain open. The developer will choose the distribution license and verify submission and AI-assistance terms before relying on RustLabs eligibility.
+
+The local [Phase 05 encounter report](../phase-reports/05-enemy-ai.md) records Pursuer behavior, verification and review limits.

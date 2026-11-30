@@ -25,7 +25,7 @@ export function mountGame(host: HTMLElement) {
     },
     draw: (player, elapsed, reset) => {
       scene?.draw(player, elapsed, reset);
-      diagnostics?.updateCombat(player.combat);
+      diagnostics?.updateCombat(player);
     },
     command: () => {
       const held = (code: string) => Number(input?.isHeld(code) ?? false);

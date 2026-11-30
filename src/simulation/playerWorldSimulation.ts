@@ -1,3 +1,4 @@
+import { Pursuer } from "../enemy/pursuer";
 import { Combat } from "../combat/combat";
 import { move, yard, validateWorld, type Point } from "../world/salvageYard";
 export const config = Object.freeze({
@@ -33,11 +34,15 @@ function initial() {
   };
 }
 export type Player = Readonly<
-  ReturnType<typeof initial> & { combat: Combat["state"] }
+  ReturnType<typeof initial> & {
+    combat: Combat["state"];
+    enemy: Pursuer["snapshot"];
+  }
 >;
 export class PlayerWorldSimulation {
   #player = initial();
-  #combat = new Combat();
+  #enemy = new Pursuer();
+  #combat = new Combat(this.#enemy);
   #delay = 0;
   #exhausted = false;
   ticks = 0;
@@ -46,19 +51,25 @@ export class PlayerWorldSimulation {
       throw RangeError("Invalid timestep");
   }
   get player(): Player {
-    return { ...this.#player, combat: this.#combat.state };
+    return {
+      ...this.#player,
+      combat: this.#combat.state,
+      enemy: this.#enemy.snapshot,
+    };
   }
   get seconds() {
     return this.ticks * this.stepSeconds;
   }
   reset() {
     this.#player = initial();
-    this.#combat = new Combat();
+    this.#enemy = new Pursuer();
+    this.#combat = new Combat(this.#enemy);
     this.#delay = 0;
     this.#exhausted = false;
     this.ticks = 0;
   }
   step(cmd?: Command) {
+    if (this.#player.health <= 0) return;
     this.ticks++;
     const p = this.#player,
       dt = this.stepSeconds;
@@ -79,6 +90,14 @@ export class PlayerWorldSimulation {
       yard.half,
       yard.solids,
     );
+    if (
+      this.#enemy.health > 0 &&
+      Math.hypot(pos.x - this.#enemy.x, pos.z - this.#enemy.z) <
+        config.radius + this.#enemy.radius
+    ) {
+      pos.x = p.x;
+      pos.z = p.z;
+    }
     p.moving = Math.hypot(pos.x - p.x, pos.z - p.z) > 1e-9;
     Object.assign(p, pos);
     p.sprinting = sprint && p.moving;
@@ -102,6 +121,12 @@ export class PlayerWorldSimulation {
         Math.hypot(dx, dz) > 1e-7
       )
         p.facing = Math.atan2(dx, dz);
+    }
+    p.health = Math.max(0, p.health - this.#enemy.step(dt, p, config.radius));
+    if (p.health === 0) {
+      p.moving = false;
+      p.sprinting = false;
+      this.#combat.cancelTransientEffects();
     }
   }
 }

@@ -15,7 +15,7 @@ import {
   Scene,
   WebGLRenderer,
 } from "three";
-import { target } from "../combat/combat";
+import { tuning } from "../enemy/pursuer";
 import { yard } from "../world/salvageYard";
 import type { Player } from "../simulation/playerWorldSimulation";
 import { cameraBounds, pixelRatio } from "./viewport";
@@ -41,7 +41,7 @@ export function createDevelopmentScene(
 
   let renderer: WebGLRenderer | undefined;
   let observer: ResizeObserver | undefined;
-  let beacon: Mesh, tracer: Mesh, impact: Mesh, muzzle: Mesh;
+  let enemyBody: Mesh, tracer: Mesh, impact: Mesh, muzzle: Mesh;
   const actor = new Group();
   const ray = new Raycaster(),
     ground = new Plane(new Vector3(0, 1, 0), 0),
@@ -119,8 +119,16 @@ export function createDevelopmentScene(
       needsResize = false;
     }
     const { shot, flash, health } = player.combat;
-    beacon.scale.y = health > 0 ? 1 : 0.14;
-    beacon.position.y = beacon.scale.y * 0.55;
+    enemyBody.scale.y = health > 0 ? 1 : 0.14;
+    enemyBody.position.set(
+      player.enemy.x,
+      enemyBody.scale.y * 0.55,
+      player.enemy.z,
+    );
+    enemyBody.rotation.y = player.enemy.facing;
+    (enemyBody.material as MeshStandardMaterial).emissive.setHex(
+      player.enemy.mode === "windup" ? 0xffaa28 : 0,
+    );
     tracer.visible = impact.visible = muzzle.visible = !!shot && flash > 0;
     if (shot && flash > 0) {
       tracer.position.set(
@@ -196,7 +204,7 @@ export function createDevelopmentScene(
       h: number,
       d: number,
       m: MeshStandardMaterial,
-      parent: Scene | Group = scene,
+      parent: Scene | Group | Mesh = scene,
     ) {
       const mesh = new Mesh(unit, m);
       mesh.scale.set(w, h, d);
@@ -244,11 +252,16 @@ export function createDevelopmentScene(
     actor.add(torso, helmet);
     block(0, 1.12, 0.15, 0.14, 0.05, 0.48, material(0xfaedc9), actor);
     block(0, 0.68, 0.38, 0.16, 0.15, 0.45, steel, actor);
-    const drum = new CylinderGeometry(target.radius, target.radius, 1.1, 32);
+    const drum = new CylinderGeometry(
+      tuning.radius * 0.65,
+      tuning.radius,
+      1.1,
+      6,
+    );
     resources.push(drum);
-    beacon = new Mesh(drum, material(0xf06c53));
-    beacon.position.set(target.x, 0.55, target.z);
-    scene.add(beacon);
+    enemyBody = new Mesh(drum, material(0xf06c53));
+    block(0, 0.24, 0.23, 0.32, 0.09, 0.23, stripe, enemyBody);
+    scene.add(enemyBody);
     const bright = material(0xffdc84);
     bright.emissive.setHex(0xd88b21);
     tracer = block(0, 0, 0, 1, 1, 1, bright);
