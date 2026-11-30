@@ -12,3 +12,5 @@ The developer reviews evidence before inclusion. Record derivatives and their so
 Phase 03 procedural assets were authored by Codex under developer authorization using Three.js primitives. The player uses a teal tapered body, yellow helmet and pale facing stripe. Salvage Yard uses a paved slab, lane markings, perimeter curbs, banded crates, barriers and walls. Geometry and solid placements are generated locally from source. No external art inputs.
 
 Phase 04 original procedural assets, authored by Codex under developer authorization, include the rectangular starter-weapon mesh, coral cylindrical training beacon and its flattened eliminated pose, luminous muzzle marker, tracer and impact marker. These reuse scene-owned Three.js primitives and materials with no imported art.
+
+Phase 05 replaces the training beacon with a rust-colored tapered Pursuer, facing plate, amber windup material and flattened elimination pose. Codex authored the procedural geometry, transforms and material choices in src/rendering/developmentScene.ts using scene-owned Three.js primitives. No downloaded assets. Developer review pending.

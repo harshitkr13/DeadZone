@@ -1,7 +1,8 @@
 import { SIMULATION_HZ } from "../core/fixedStepClock";
 import type { GameRuntime } from "../core/gameRuntime";
 
-import { weapon, target } from "../combat/combat";
+import { tuning } from "../enemy/pursuer";
+import { weapon } from "../combat/combat";
 import { config, type Player } from "../simulation/playerWorldSimulation";
 export function createDiagnostics(
   host: HTMLElement,
@@ -37,7 +38,7 @@ export function createDiagnostics(
   }
   const health = meter("Health", config.health),
     stamina = meter("Stamina", config.stamina);
-  const targetMeter = meter("Target", target.health);
+  const targetMeter = meter("Pursuer", tuning.health);
   const ammo = document.createElement("p");
   ammo.className = "development-readout";
   panel.append(ammo);
@@ -54,7 +55,22 @@ export function createDiagnostics(
     lastMagazine = -1,
     lastReserve = -1,
     lastReload = -1;
-  function updateCombat(c: Player["combat"]) {
+  let lastStatus = "",
+    lastPlayerHealth = -1;
+  function updateCombat(player: Player) {
+    const c = player.combat;
+    const status =
+      player.health === 0
+        ? "Defeated - restart"
+        : player.enemy.mode === "dead"
+          ? "Pursuer eliminated"
+          : player.enemy.mode === "windup"
+            ? "Incoming strike"
+            : player.enemy.mode;
+    if (player.health !== lastPlayerHealth) {
+      health(player.health);
+      lastPlayerHealth = player.health;
+    }
     if (previousHealth !== c.health) {
       targetMeter(c.health);
       previousHealth = c.health;
@@ -63,9 +79,11 @@ export function createDiagnostics(
     if (
       lastMagazine === c.magazine &&
       lastReserve === c.reserve &&
-      lastReload === reloadTenths
+      lastReload === reloadTenths &&
+      lastStatus === status
     )
       return;
+    lastStatus = status;
     lastMagazine = c.magazine;
     lastReserve = c.reserve;
     lastReload = reloadTenths;
@@ -81,13 +99,13 @@ export function createDiagnostics(
         : !c.magazine
           ? " · Empty"
           : "") +
-      (c.health === 0 ? " · Target eliminated" : "");
+      (" · " + status);
   }
   return {
     updateCombat,
     update(game: GameRuntime) {
       const player = game.player;
-      health(player.health);
+
       stamina(player.stamina);
       const measured =
         game.fps === null

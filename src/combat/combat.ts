@@ -1,4 +1,4 @@
-import { yard, validateWorld, type Point } from "../world/salvageYard";
+import { yard, type Point } from "../world/salvageYard";
 
 export const weapon = Object.freeze({
   name: "Starter Pistol",
@@ -10,33 +10,20 @@ export const weapon = Object.freeze({
   range: 25,
   cost: 1,
 });
-export const target = Object.freeze({
-  id: "yard-beacon",
-  x: 0,
-  z: -3,
-  radius: 0.55,
-  health: 100,
-});
+export interface Damageable extends Point {
+  id: string;
+  radius: number;
+  health: number;
+}
 if (
-  ![
-    weapon.damage,
-    weapon.capacity,
-    weapon.reserve,
-    weapon.cost,
-    target.health,
-  ].every((n) => Number.isSafeInteger(n) && n > 0) ||
+  ![weapon.damage, weapon.capacity, weapon.reserve, weapon.cost].every(
+    (n) => Number.isSafeInteger(n) && n > 0,
+  ) ||
   ![weapon.cooldown, weapon.reload, weapon.range].every(
     (n) => Number.isFinite(n) && n > 0,
   )
 )
   throw Error("Invalid combat configuration");
-validateWorld({ ...yard, spawn: target }, target.radius);
-if (
-  Math.hypot(target.x - yard.spawn.x, target.z - yard.spawn.z) <=
-  target.radius + 0.4
-)
-  throw Error("Target overlaps spawn");
-
 function interval(origin: number, direction: number, min: number, max: number) {
   if (direction === 0)
     return origin < min || origin > max
@@ -46,7 +33,30 @@ function interval(origin: number, direction: number, min: number, max: number) {
     b = (max - origin) / direction;
   return [Math.min(a, b), Math.max(a, b)];
 }
-export function resolveShot(origin: Point, aim: Point, active: boolean) {
+export function coverDistance(
+  origin: Point,
+  x: number,
+  z: number,
+  distance: number,
+) {
+  let closest = Infinity;
+  for (const s of yard.solids) {
+    const [ax, bx] = interval(
+        origin.x,
+        x,
+        s.x - s.width / 2,
+        s.x + s.width / 2,
+      ),
+      [az, bz] = interval(origin.z, z, s.z - s.depth / 2, s.z + s.depth / 2);
+    const near = Math.max(0, ax, az);
+    if (near <= Math.min(bx, bz, distance)) {
+      distance = near;
+      closest = near;
+    }
+  }
+  return closest;
+}
+export function resolveShot(origin: Point, aim: Point, target: Damageable) {
   const dx = aim.x - origin.x,
     dz = aim.z - origin.z,
     length = Math.hypot(dx, dz);
@@ -65,7 +75,10 @@ export function resolveShot(origin: Point, aim: Point, active: boolean) {
   // Allow roundoff in the cross product at grazing contact.
   const tangentTolerance =
     8 * Number.EPSILON * Math.max(1, Math.abs(tx), Math.abs(tz));
-  if (active && Math.abs(cross) <= target.radius + tangentTolerance) {
+  if (
+    target.health > 0 &&
+    Math.abs(cross) <= target.radius + tangentTolerance
+  ) {
     const half = Math.sqrt(Math.max(0, chord)),
       near = Math.max(0, along - half);
     if (along + half >= 0 && near <= distance) {
@@ -73,19 +86,10 @@ export function resolveShot(origin: Point, aim: Point, active: boolean) {
       kind = "target";
     }
   }
-  for (const s of yard.solids) {
-    const [ax, bx] = interval(
-        origin.x,
-        x,
-        s.x - s.width / 2,
-        s.x + s.width / 2,
-      ),
-      [az, bz] = interval(origin.z, z, s.z - s.depth / 2, s.z + s.depth / 2);
-    const near = Math.max(0, ax, az);
-    if (near <= Math.min(bx, bz, distance)) {
-      distance = near;
-      kind = "cover";
-    }
+  const cover = coverDistance(origin, x, z, distance);
+  if (Number.isFinite(cover)) {
+    distance = cover;
+    kind = "cover";
   }
   return Object.freeze({
     x: origin.x,
@@ -101,7 +105,7 @@ type Hit = NonNullable<ReturnType<typeof resolveShot>>;
 export class Combat {
   #mag: number = weapon.capacity;
   #reserve: number = weapon.reserve;
-  #hp: number = target.health;
+  constructor(private readonly target: Damageable) {}
   #cooldown = 0;
   #reload = 0;
   #serial = 0;
@@ -113,12 +117,16 @@ export class Combat {
     return {
       magazine: this.#mag,
       reserve: this.#reserve,
-      health: this.#hp,
+      health: this.target.health,
       cooldown: this.#cooldown,
       reload: this.#reload,
       flash: this.#flash,
       shot: this.#shot,
     };
+  }
+  cancelTransientEffects() {
+    this.#reload = 0;
+    this.#flash = 0;
   }
   step(dt: number, origin: Point, fire?: Point, reload = false) {
     const advance = (v: number) => (v - dt < 1e-9 ? 0 : v - dt);
@@ -136,20 +144,20 @@ export class Combat {
       this.#reload = weapon.reload;
     if (!fire || this.#reload || this.#cooldown || this.#mag < weapon.cost)
       return;
-    const hit = resolveShot(origin, fire, this.#hp > 0);
+    const hit = resolveShot(origin, fire, this.target);
     if (!hit) return;
     this.#mag -= weapon.cost;
     this.#cooldown = weapon.cooldown;
     this.#flash = 0.12;
     const damage =
-      hit.kind === "target" ? Math.min(this.#hp, weapon.damage) : 0;
-    this.#hp -= damage;
+      hit.kind === "target" ? Math.min(this.target.health, weapon.damage) : 0;
+    this.target.health -= damage;
     this.#shot = Object.freeze({
       ...hit,
       id: ++this.#serial,
       damage,
-      eliminated: damage > 0 && !this.#hp,
-      targetId: damage ? target.id : undefined,
+      eliminated: damage > 0 && !this.target.health,
+      targetId: damage ? this.target.id : undefined,
     });
   }
 }

@@ -9,3 +9,5 @@ Test a target behind cover, two aligned targets, an empty inventory, repeated cl
 ## Phase 04 prototype
 
 The semi-automatic Starter Pistol has 12 loaded rounds and 60 spare. A shot costs one round, deals 25 HP, reaches 25 units and imposes a 0.25-second cooldown. A valid manual reload takes precedence over fire and transfers rounds on completion after 1.5 seconds. Cover wins equal-distance contacts. The nonblocking stationary beacon starts at 100 HP. Restart restores the entire encounter.
+
+The Phase 05 Pursuer replaces the stationary beacon. Shots resolve against its live position before its attack step. Contact attacks recheck reach and static cover on resolution. Recorded hitscan endpoints remain independent of later movement. Player defeat cancels unfinished reloading and clears active shot effects while retaining the recorded outcome and remaining ammunition.

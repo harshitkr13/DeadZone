@@ -2,7 +2,7 @@
 
 DeadZone is a planned single-player, isometric 3D survival game for the browser. Players fight waves, collect resources between encounters and choose upgrades to survive the next wave.
 
-**Project status** — Phase 03 is merged. The local [combat prototype](docs/phase-reports/04-combat-system.md) adds a stationary training beacon in Salvage Yard. Primary click fires and R reloads. Move with WASD, sprint with either Shift key and aim with the mouse.
+**Project status** — Phase 04 is merged. In the local [Phase 05 encounter](docs/phase-reports/05-enemy-ai.md), one Pursuer tracks the player around Salvage Yard cover. Move with WASD, sprint with Shift, aim with the mouse, click to fire and press R to reload. Evade the amber windup or put cover between the actors. Restart resets both participants.
 
 Start with the [project brain](docs/brain/brain.md) for scope and design, the [roadmap](docs/brain/15_DEVELOPMENT_ROADMAP.md) for delivery order and [AGENTS.md](AGENTS.md) for collaboration rules. Codex implements approved phases. The developer reviews decisions and authorizes phase transitions and Git operations.
 

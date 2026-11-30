@@ -15,3 +15,5 @@ Record observations, build identity and failures under [phase reports](../phase-
 Phase 03 engineering evidence covers movement, aim, sprint, world containment, UI and recovery. The developer reviews movement feel and approves the next phase separately.
 
 Phase 04 engineering evidence is recorded in the [combat report](../phase-reports/04-combat-system.md). Developer gameplay feedback and Git approval remain separate.
+
+Phase 05 review covers one collision-safe Pursuer, bounded route search and retry, avoidable contact attacks, hitscan elimination, defeat and restart. The [implementation report](../phase-reports/05-enemy-ai.md) records evidence and remaining limits.

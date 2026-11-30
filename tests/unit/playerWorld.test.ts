@@ -60,9 +60,17 @@ it("uses sprint speed, exhausts, delays regeneration and requires release to spr
   sim.step({ right: 1, forward: 0, sprint: true });
   expect(sim.player.sprinting).toBe(false);
   sim.step();
-  sim.step({ right: 1, forward: 0, sprint: true });
+  // Step away from the approaching Pursuer so the sprint is unobstructed.
+  sim.step({ right: -1, forward: 0, sprint: true });
   expect(sim.player.sprinting).toBe(true);
-  for (let i = 0; i < 600; i++) sim.step();
+  // Eliminate the Pursuer so defeat cannot freeze this regeneration check.
+  for (let i = 0; i < 600; i++)
+    sim.step({
+      right: 0,
+      forward: 0,
+      sprint: false,
+      fire: i % 15 === 0 ? sim.player.enemy : undefined,
+    });
   expect(sim.player.stamina).toBe(100);
   sim.reset();
   expect(sim.player).toEqual(new PlayerWorldSimulation(dt).player);
