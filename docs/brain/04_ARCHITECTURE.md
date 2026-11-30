@@ -23,3 +23,5 @@ Combat belongs to the fixed-step player simulation. Input captures a ground poin
 PlayerWorldSimulation owns one Pursuer and supplies its damageable state to combat. NavigationGrid derives static clearance from the shared yard. Enemy decisions run on the player fixed step. Scene and HUD consume snapshots.
 
 SurvivalEncounter owns the wave, stable enemy IDs, spawn countdown, scheduling cursor, supplies and pickups. PlayerWorldSimulation applies commands, advances weapon and actor state, then resolves rewards and terminal transitions. Rendering reuses six enemy meshes keyed by live wave IDs and twelve pickup slots.
+
+Phase 07A constructs one validated RunConfiguration before mounting the game. The simulation, combat, navigation, renderer and HUD receive the same selected layout and definitions. Restart replaces mutable run state and retains the configuration, navigation grids and scene pools. See the [Phase 07A report](../phase-reports/07a-configurable-gameplay-architecture.md).

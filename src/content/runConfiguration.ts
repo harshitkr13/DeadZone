@@ -1,0 +1,372 @@
+import { NavigationGrid } from "../enemy/navigation";
+import {
+  yard,
+  validateWorld,
+  type Point,
+  type Solid,
+} from "../world/salvageYard";
+
+export interface MapDefinition {
+  readonly id: string;
+  readonly name: string;
+  readonly half: number;
+  readonly spawn: Readonly<Point>;
+  readonly solids: readonly Readonly<Solid>[];
+  readonly enemySpawns: readonly Readonly<Point>[];
+  readonly cellSize: number;
+  readonly cameraInset: number;
+}
+
+export interface WeaponDefinition {
+  readonly id: string;
+  readonly name: string;
+  readonly firing: "semi-auto-hitscan";
+  readonly damage: number;
+  readonly capacity: number;
+  readonly reserve: number;
+  readonly reserveCapacity: number;
+  readonly cooldown: number;
+  readonly reload: number;
+  readonly range: number;
+  readonly cost: number;
+  readonly flashSeconds: number;
+}
+
+export interface EnemyDefinition {
+  readonly id: string;
+  readonly name: string;
+  readonly behavior: "pursuit";
+  readonly health: number;
+  readonly speed: number;
+  readonly radius: number;
+  readonly damage: number;
+  readonly reach: number;
+  readonly windup: number;
+  readonly recovery: number;
+  readonly refresh: number;
+}
+
+export interface WaveDefinition {
+  readonly id: string;
+  readonly groups: readonly {
+    readonly enemyId: string;
+    readonly count: number;
+  }[];
+  readonly maxAlive: number;
+  readonly firstSpawnTicks: number;
+  readonly intervalTicks: number;
+}
+
+export interface EconomyDefinition {
+  readonly reward: number;
+  readonly pickupRadius: number;
+  readonly ammoPrice: number;
+  readonly ammoRounds: number;
+  readonly healPrice: number;
+  readonly healAmount: number;
+  readonly damagePrice: number;
+  readonly damageIncrease: number;
+  readonly damageLevels: number;
+  readonly emergencyRounds: number;
+}
+
+export interface RunDefinition {
+  readonly map: MapDefinition;
+  readonly weapon: WeaponDefinition;
+  readonly enemies: readonly EnemyDefinition[];
+  readonly waves: readonly WaveDefinition[];
+  readonly economy: EconomyDefinition;
+  readonly difficulty: {
+    readonly id: string;
+    readonly enemyDamageScale: number;
+  };
+}
+
+export const playerRadius = 0.4;
+export const starterPistol = Object.freeze({
+  id: "starter-pistol",
+  name: "Starter Pistol",
+  firing: "semi-auto-hitscan",
+  damage: 25,
+  capacity: 12,
+  reserve: 60,
+  reserveCapacity: 120,
+  cooldown: 0.25,
+  reload: 1.5,
+  range: 25,
+  cost: 1,
+  flashSeconds: 0.12,
+} satisfies WeaponDefinition);
+export const pursuer = Object.freeze({
+  id: "pursuer",
+  name: "Pursuer",
+  behavior: "pursuit",
+  health: 100,
+  speed: 2.8,
+  radius: 0.4,
+  damage: 15,
+  reach: 1.2,
+  windup: 0.5,
+  recovery: 0.8,
+  refresh: 0.25,
+} satisfies EnemyDefinition);
+export const mvpDefinition: RunDefinition = {
+  map: {
+    ...yard,
+    id: "salvage-yard",
+    name: "Salvage Yard",
+    cellSize: 0.5,
+    cameraInset: 1.8,
+    enemySpawns: [
+      { x: 7.25, z: 1.25 },
+      { x: -12.25, z: 6.25 },
+      { x: 12.25, z: -8.25 },
+      { x: -9.25, z: -13.25 },
+      { x: 2.25, z: 13.25 },
+      { x: -14.25, z: -1.25 },
+    ],
+  },
+  weapon: starterPistol,
+  enemies: [pursuer],
+  waves: [2, 4, 6].map((count, index) => ({
+    id: "wave-" + (index + 1),
+    groups: [{ enemyId: pursuer.id, count }],
+    maxAlive: count,
+    firstSpawnTicks: index === 0 ? 0 : 1,
+    intervalTicks: index === 0 ? 240 : 120,
+  })),
+  economy: {
+    reward: 5,
+    pickupRadius: 1.25,
+    ammoPrice: 2,
+    ammoRounds: 24,
+    healPrice: 3,
+    healAmount: 40,
+    damagePrice: 5,
+    damageIncrease: 10,
+    damageLevels: 2,
+    emergencyRounds: 6,
+  },
+  difficulty: { id: "baseline", enemyDamageScale: 1 },
+};
+
+export interface EnemyProfile {
+  readonly definition: EnemyDefinition;
+  readonly grid: NavigationGrid;
+  readonly damage: number;
+}
+
+function positive(value: number) {
+  return Number.isFinite(value) && value > 0;
+}
+function integer(value: number, min = 1, max = 1000000) {
+  return Number.isSafeInteger(value) && value >= min && value <= max;
+}
+
+function nonblank(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function entries(value: unknown, min: number, max: number) {
+  return (
+    Array.isArray(value) &&
+    integer(value.length, min, max) &&
+    Array.from(value).every(
+      (entry) =>
+        entry !== null && typeof entry === "object" && !Array.isArray(entry),
+    )
+  );
+}
+
+export class RunConfiguration {
+  readonly map: MapDefinition;
+  readonly weapon: WeaponDefinition;
+  readonly economy: EconomyDefinition;
+  readonly difficulty: RunDefinition["difficulty"];
+  readonly waves: readonly Readonly<{
+    id: string;
+    schedule: readonly EnemyProfile[];
+    maxAlive: number;
+    firstSpawnTicks: number;
+    intervalTicks: number;
+  }>[];
+  readonly enemyCapacity: number;
+  readonly pickupCapacity: number;
+
+  constructor(definition: RunDefinition) {
+    if (!definition || typeof definition !== "object")
+      throw Error("Missing run definition");
+    const { map, weapon, enemies, waves, economy, difficulty } = definition;
+    if (
+      !map ||
+      !nonblank(map.id) ||
+      !nonblank(map.name) ||
+      !positive(map.half) ||
+      !positive(map.cellSize) ||
+      !Number.isFinite(map.cameraInset) ||
+      map.cameraInset < 0 ||
+      map.cameraInset >= map.half ||
+      !entries(map.enemySpawns, 1, 64) ||
+      !entries(map.solids, 0, 128)
+    )
+      throw Error("Invalid map definition");
+    const spawnIds = new Set<string>();
+    for (const spawn of map.enemySpawns) {
+      const key = spawn.x + ":" + spawn.z;
+      if (spawnIds.has(key)) throw Error("Duplicate enemy spawn");
+      spawnIds.add(key);
+    }
+    if (
+      map.solids.some(
+        (s) =>
+          !nonblank(s.id) || !["crate", "barrier", "wall"].includes(s.kind),
+      )
+    )
+      throw Error("Invalid map obstacle");
+    this.map = Object.freeze({
+      ...map,
+      spawn: Object.freeze({ ...map.spawn }),
+      solids: Object.freeze(map.solids.map((s) => Object.freeze({ ...s }))),
+      enemySpawns: Object.freeze(
+        map.enemySpawns.map((p) => Object.freeze({ ...p })),
+      ),
+    });
+    validateWorld(this.map, playerRadius);
+    if (
+      !weapon ||
+      !nonblank(weapon.id) ||
+      !nonblank(weapon.name) ||
+      weapon.firing !== "semi-auto-hitscan" ||
+      ![
+        weapon.damage,
+        weapon.cooldown,
+        weapon.reload,
+        weapon.range,
+        weapon.flashSeconds,
+      ].every(positive) ||
+      !integer(weapon.capacity) ||
+      !integer(weapon.reserveCapacity) ||
+      !integer(weapon.reserve, 0, weapon.reserveCapacity) ||
+      weapon.cost !== 1
+    )
+      throw Error("Invalid weapon definition");
+    this.weapon = Object.freeze({ ...weapon });
+    if (
+      !difficulty ||
+      !nonblank(difficulty.id) ||
+      !positive(difficulty.enemyDamageScale)
+    )
+      throw Error("Invalid difficulty definition");
+    this.difficulty = Object.freeze({ ...difficulty });
+    if (
+      !economy ||
+      !positive(economy.pickupRadius) ||
+      ![
+        economy.reward,
+        economy.ammoPrice,
+        economy.ammoRounds,
+        economy.healPrice,
+        economy.healAmount,
+        economy.damagePrice,
+        economy.damageIncrease,
+        economy.damageLevels,
+        economy.emergencyRounds,
+      ].every((n) => integer(n)) ||
+      economy.emergencyRounds > weapon.reserveCapacity ||
+      !positive(weapon.damage + economy.damageIncrease * economy.damageLevels)
+    )
+      throw Error("Invalid economy definition");
+    this.economy = Object.freeze({ ...economy });
+    if (!entries(enemies, 1, 16)) throw Error("Invalid enemy count");
+    const profiles = new Map<string, EnemyProfile>();
+    const grids = new Map<number, NavigationGrid>();
+    let gridCells = 0;
+    for (const enemy of enemies) {
+      const damage = enemy.damage * difficulty.enemyDamageScale;
+      if (
+        !nonblank(enemy.id) ||
+        !nonblank(enemy.name) ||
+        profiles.has(enemy.id) ||
+        enemy.behavior !== "pursuit" ||
+        ![
+          enemy.health,
+          enemy.speed,
+          enemy.radius,
+          enemy.damage,
+          enemy.reach,
+          enemy.windup,
+          enemy.recovery,
+          enemy.refresh,
+          damage,
+        ].every(positive)
+      )
+        throw Error("Invalid or duplicate enemy definition");
+      let grid = grids.get(enemy.radius);
+      if (!grid) {
+        const size = (2 * this.map.half) / this.map.cellSize;
+        if (!integer(size, 1, 512) || gridCells + size ** 2 > 1_048_576)
+          throw Error("Invalid navigation capacity");
+        gridCells += size ** 2;
+        grid = new NavigationGrid(this.map, map.cellSize, enemy.radius);
+        for (const spawn of this.map.enemySpawns) {
+          validateWorld({ ...this.map, spawn }, enemy.radius);
+          if (
+            !grid.walkable(grid.index(spawn)) ||
+            Math.hypot(spawn.x - map.spawn.x, spawn.z - map.spawn.z) <
+              Math.max(5, enemy.radius + playerRadius)
+          )
+            throw Error("Invalid enemy spawn");
+        }
+        Object.freeze(grid);
+        grids.set(enemy.radius, grid);
+      }
+      profiles.set(
+        enemy.id,
+        Object.freeze({
+          definition: Object.freeze({ ...enemy }),
+          grid,
+          damage,
+        }),
+      );
+    }
+    if (!entries(waves, 1, 32)) throw Error("Invalid wave count");
+    const waveIds = new Set<string>();
+    let total = 0;
+    this.waves = Object.freeze(
+      waves.map((wave) => {
+        if (
+          !nonblank(wave.id) ||
+          waveIds.has(wave.id) ||
+          !integer(wave.firstSpawnTicks, 0) ||
+          !integer(wave.intervalTicks) ||
+          !entries(wave.groups, 1, 64)
+        )
+          throw Error("Invalid or duplicate wave definition");
+        waveIds.add(wave.id);
+        const schedule: EnemyProfile[] = [];
+        for (const { enemyId, count } of wave.groups) {
+          const profile = profiles.get(enemyId);
+          if (!profile || !integer(count, 1, 64 - schedule.length))
+            throw Error("Invalid wave enemy group");
+          for (let i = 0; i < count; i++) schedule.push(profile);
+        }
+        total += schedule.length;
+        if (!integer(wave.maxAlive, 1, schedule.length) || total > 512)
+          throw Error("Invalid encounter capacity");
+        return Object.freeze({
+          id: wave.id,
+          schedule: Object.freeze(schedule),
+          maxAlive: wave.maxAlive,
+          firstSpawnTicks: wave.firstSpawnTicks,
+          intervalTicks: wave.intervalTicks,
+        });
+      }),
+    );
+    // Corpses remain visible until the next wave. Pickups can persist across waves.
+    this.enemyCapacity = Math.max(...this.waves.map((w) => w.schedule.length));
+    this.pickupCapacity = total;
+    Object.freeze(this);
+  }
+}
+
+export const mvpRun = new RunConfiguration(mvpDefinition);

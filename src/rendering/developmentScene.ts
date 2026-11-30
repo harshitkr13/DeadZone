@@ -15,8 +15,11 @@ import {
   Scene,
   WebGLRenderer,
 } from "three";
-import { tuning } from "../enemy/pursuer";
-import { yard } from "../world/salvageYard";
+import {
+  mvpRun,
+  pursuer,
+  type RunConfiguration,
+} from "../content/runConfiguration";
 import type { Player } from "../simulation/playerWorldSimulation";
 import { cameraBounds, pixelRatio } from "./viewport";
 
@@ -26,9 +29,11 @@ export function createDevelopmentScene(
     resized(): void;
     context(available: boolean): void;
   },
+  configuration: RunConfiguration = mvpRun,
 ) {
+  const map = configuration.map;
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Salvage Yard arena and player");
+  canvas.setAttribute("aria-label", map.name + " arena and player");
   canvas.setAttribute("role", "img");
   const message = document.createElement("p");
   message.setAttribute("role", "alert");
@@ -135,6 +140,7 @@ export function createDevelopmentScene(
         slots.set(enemy.id, body);
       }
       body.visible = true;
+      body.scale.x = body.scale.z = enemy.radius / pursuer.radius;
       body.scale.y = enemy.health > 0 ? 1 : 0.14;
       body.position.set(enemy.x, body.scale.y * 0.55, enemy.z);
       body.rotation.y = enemy.facing;
@@ -171,7 +177,7 @@ export function createDevelopmentScene(
     actor.position.set(player.x, 0, player.z);
     actor.rotation.y = player.facing;
     const alpha = reset ? 1 : -Math.expm1(-8 * elapsed);
-    const limit = yard.half - 1.8;
+    const limit = map.half - map.cameraInset;
     centerX += (Math.max(-limit, Math.min(limit, player.x)) - centerX) * alpha;
     centerZ += (Math.max(-limit, Math.min(limit, player.z)) - centerZ) * alpha;
     camera.position.set(centerX + 10, 10, centerZ + 10);
@@ -230,16 +236,20 @@ export function createDevelopmentScene(
       parent.add(mesh);
       return mesh;
     }
-    const size = yard.half * 2;
+    const size = map.half * 2;
     block(0, -0.15, 0, size, 0.3, size, pavement);
     for (const side of [-1, 1]) {
-      block(side * (yard.half + 0.1), 0.18, 0, 0.2, 0.36, size, stripe);
-      block(0, 0.18, side * (yard.half + 0.1), size, 0.36, 0.2, stripe);
+      block(side * (map.half + 0.1), 0.18, 0, 0.2, 0.36, size, stripe);
+      block(0, 0.18, side * (map.half + 0.1), size, 0.36, 0.2, stripe);
     }
     for (let lane = -15; lane <= 15; lane += 5)
       for (const offset of [-2, 2])
-        block(offset, 0.006, lane, 0.08, 0.012, 1.5, stripe);
-    for (const s of yard.solids) {
+        if (
+          Math.abs(offset) + 0.04 <= map.half &&
+          Math.abs(lane) + 0.75 <= map.half
+        )
+          block(offset, 0.006, lane, 0.08, 0.012, 1.5, stripe);
+    for (const s of map.solids) {
       block(
         s.x,
         s.height / 2,
@@ -271,13 +281,13 @@ export function createDevelopmentScene(
     block(0, 1.12, 0.15, 0.14, 0.05, 0.48, material(0xfaedc9), actor);
     block(0, 0.68, 0.38, 0.16, 0.15, 0.45, steel, actor);
     const drum = new CylinderGeometry(
-      tuning.radius * 0.65,
-      tuning.radius,
+      pursuer.radius * 0.65,
+      pursuer.radius,
       1.1,
       6,
     );
     resources.push(drum);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < configuration.enemyCapacity; i++) {
       const enemyBody = new Mesh(drum, material(0xf06c53));
       block(0, 0.24, 0.23, 0.32, 0.09, 0.23, stripe, enemyBody);
       scene.add(enemyBody);
@@ -285,7 +295,7 @@ export function createDevelopmentScene(
       enemyBodies.push(enemyBody);
     }
     const supplyMaterial = material(0x41e9b7);
-    for (let i = 0; i < 12; i++)
+    for (let i = 0; i < configuration.pickupCapacity; i++)
       pickupBodies.push(block(0, 0, 0, 0.34, 0.48, 0.34, supplyMaterial));
     const bright = material(0xffdc84);
     bright.emissive.setHex(0xd88b21);

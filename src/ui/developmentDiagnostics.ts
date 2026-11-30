@@ -1,8 +1,7 @@
 import { SIMULATION_HZ } from "../core/fixedStepClock";
 import type { GameRuntime } from "../core/gameRuntime";
 
-import { tuning } from "../enemy/pursuer";
-import { weapon } from "../combat/combat";
+import { mvpRun, type RunConfiguration } from "../content/runConfiguration";
 import { config, type Player } from "../simulation/playerWorldSimulation";
 export function createDiagnostics(
   host: HTMLElement,
@@ -11,7 +10,12 @@ export function createDiagnostics(
     toggle(): void;
     restart(): void;
   },
+  configuration: RunConfiguration = mvpRun,
 ) {
+  const { map, weapon, economy, waves } = configuration;
+  const mapLabel = document.createElement("p");
+  mapLabel.className = "development-label";
+  mapLabel.textContent = map.name;
   const panel = document.createElement("section");
   panel.className = "development-diagnostics";
   panel.setAttribute("aria-label", "Development diagnostics");
@@ -35,19 +39,24 @@ export function createDiagnostics(
     label.className = "vitals";
     label.append(name, bar, value);
     panel.append(label);
-    return (current: number) => {
+    return (current: number, maximum = max, title = name) => {
+      label.firstChild!.textContent = title;
+      bar.max = maximum;
       bar.value = current;
-      value.textContent = Math.ceil(current) + " / " + max;
+      value.textContent = Math.ceil(current) + " / " + maximum;
     };
   }
   const health = meter("Health", config.health),
     stamina = meter("Stamina", config.stamina);
-  const targetMeter = meter("Pursuer", tuning.health);
+  const targetMeter = meter(
+    waves[0].schedule[0].definition.name,
+    waves[0].schedule[0].definition.health,
+  );
   const ammo = document.createElement("p");
   ammo.className = "development-readout";
   panel.append(ammo);
   panel.append(readout, buttons, hint);
-  host.append(panel);
+  host.append(mapLabel, panel);
 
   const events = new AbortController();
   pause.addEventListener("click", controls.toggle, { signal: events.signal });
@@ -57,10 +66,15 @@ export function createDiagnostics(
 
   const shop = document.createElement("div");
   panel.append(shop);
+  const offers: {
+    id: "ammo" | "heal" | "damage";
+    label: string;
+    button: HTMLButtonElement;
+  }[] = [];
   for (const [id, label] of [
-    ["ammo", "Ammo +24 (2)"],
-    ["heal", "Heal +40 (3)"],
-    ["damage", "Damage +10 (5)"],
+    ["ammo", `Ammo +${economy.ammoRounds} (${economy.ammoPrice})`],
+    ["heal", `Heal +${economy.healAmount} (${economy.healPrice})`],
+    ["damage", `Damage +${economy.damageIncrease} (${economy.damagePrice})`],
     ["next", "Start next wave"],
   ] as const) {
     const button = document.createElement("button");
@@ -70,9 +84,10 @@ export function createDiagnostics(
       signal: events.signal,
     });
     shop.append(button);
+    if (id !== "next") offers.push({ id, label, button });
   }
   shop.hidden = true;
-  let previousHealth = -1,
+  let previousTarget = "",
     lastMagazine = -1,
     lastReserve = -1,
     lastReload = -1;
@@ -81,10 +96,29 @@ export function createDiagnostics(
   function updateCombat(player: Player) {
     shop.hidden = player.run.state !== "intermission";
     const c = player.combat;
+    if (!shop.hidden) {
+      const available = {
+        ammo:
+          player.run.currency >= economy.ammoPrice &&
+          c.reserve < weapon.reserveCapacity,
+        heal:
+          player.run.currency >= economy.healPrice &&
+          player.health < config.health,
+        damage:
+          player.run.currency >= economy.damagePrice &&
+          player.run.damageLevel < economy.damageLevels,
+      };
+      for (const { id, label, button } of offers) {
+        const text = available[id] ? label : label + " · unavailable";
+        if (button.textContent !== text) button.textContent = text;
+      }
+    }
     const status =
       "Wave " +
       player.run.wave +
-      "/3 · " +
+      "/" +
+      waves.length +
+      " · " +
       player.run.currency +
       " supplies · " +
       player.enemies.filter((e) => e.health > 0).length +
@@ -96,12 +130,16 @@ export function createDiagnostics(
         : player.run.state === "intermission"
           ? "Intermission · Damage level " +
             player.run.damageLevel +
-            "/2 · " +
+            "/" +
+            economy.damageLevels +
+            " · " +
+            (weapon.damage + economy.damageIncrease * player.run.damageLevel) +
+            " damage · " +
             player.run.shopMessage
           : player.enemies.some((e) => e.mode === "windup")
             ? "Incoming strike"
             : player.combat.magazine + player.combat.reserve === 0
-              ? "R Emergency supply +6"
+              ? "R Emergency supply +" + economy.emergencyRounds
               : "") +
       (player.health === 0
         ? "Defeated · " + player.run.eliminated + " eliminated · Restart"
@@ -110,10 +148,11 @@ export function createDiagnostics(
       health(player.health);
       lastPlayerHealth = player.health;
     }
-    const enemyHealth = player.enemies.find((e) => e.health > 0)?.health ?? 0;
-    if (previousHealth !== enemyHealth) {
-      targetMeter(enemyHealth);
-      previousHealth = enemyHealth;
+    const enemy = player.enemies.find((e) => e.health > 0) ?? player.enemies[0];
+    const targetKey = enemy ? enemy.id + ":" + enemy.health : "";
+    if (previousTarget !== targetKey) {
+      targetMeter(enemy?.health ?? 0, enemy?.maxHealth, enemy?.name);
+      previousTarget = targetKey;
     }
     const reloadTenths = Math.ceil(c.reload * 10);
     if (
@@ -161,6 +200,7 @@ export function createDiagnostics(
     dispose() {
       events.abort();
       panel.remove();
+      mapLabel.remove();
     },
   };
 }

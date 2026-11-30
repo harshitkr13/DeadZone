@@ -1,29 +1,17 @@
-import { yard, type Point } from "../world/salvageYard";
+import type { Point } from "../world/salvageYard";
+import {
+  mvpRun,
+  starterPistol,
+  type WeaponDefinition,
+  type MapDefinition,
+} from "../content/runConfiguration";
 
-export const weapon = Object.freeze({
-  name: "Starter Pistol",
-  damage: 25,
-  capacity: 12,
-  reserve: 60,
-  cooldown: 0.25,
-  reload: 1.5,
-  range: 25,
-  cost: 1,
-});
+export const weapon = starterPistol;
 export interface Damageable extends Point {
   id: string;
   radius: number;
   health: number;
 }
-if (
-  ![weapon.damage, weapon.capacity, weapon.reserve, weapon.cost].every(
-    (n) => Number.isSafeInteger(n) && n > 0,
-  ) ||
-  ![weapon.cooldown, weapon.reload, weapon.range].every(
-    (n) => Number.isFinite(n) && n > 0,
-  )
-)
-  throw Error("Invalid combat configuration");
 function interval(origin: number, direction: number, min: number, max: number) {
   if (direction === 0)
     return origin < min || origin > max
@@ -38,9 +26,10 @@ export function coverDistance(
   x: number,
   z: number,
   distance: number,
+  map: MapDefinition = mvpRun.map,
 ) {
   let closest = Infinity;
-  for (const s of yard.solids) {
+  for (const s of map.solids) {
     const [ax, bx] = interval(
         origin.x,
         x,
@@ -60,6 +49,8 @@ export function resolveShot(
   origin: Point,
   aim: Point,
   targets: Damageable | Damageable[],
+  map: MapDefinition = mvpRun.map,
+  definition: WeaponDefinition = weapon,
 ) {
   const dx = aim.x - origin.x,
     dz = aim.z - origin.z,
@@ -67,9 +58,9 @@ export function resolveShot(
   if (!Number.isFinite(length) || length < 1e-7) return;
   const x = dx / length,
     z = dz / length;
-  const [, exitX] = interval(origin.x, x, -yard.half, yard.half),
-    [, exitZ] = interval(origin.z, z, -yard.half, yard.half);
-  let distance = Math.min(weapon.range, exitX, exitZ);
+  const [, exitX] = interval(origin.x, x, -map.half, map.half),
+    [, exitZ] = interval(origin.z, z, -map.half, map.half);
+  let distance = Math.min(definition.range, exitX, exitZ);
   let kind: "miss" | "cover" | "target" = "miss";
   let targetId: string | undefined;
   for (const target of Array.isArray(targets) ? targets : [targets]) {
@@ -98,7 +89,7 @@ export function resolveShot(
       }
     }
   }
-  const cover = coverDistance(origin, x, z, distance);
+  const cover = coverDistance(origin, x, z, distance, map);
   if (Number.isFinite(cover)) {
     distance = cover;
     kind = "cover";
@@ -117,10 +108,16 @@ export function resolveShot(
 }
 type Hit = NonNullable<ReturnType<typeof resolveShot>>;
 export class Combat {
-  #mag: number = weapon.capacity;
-  #reserve: number = weapon.reserve;
+  #mag: number;
+  #reserve: number;
   readonly targets: Damageable[];
-  constructor(target: Damageable | Damageable[]) {
+  constructor(
+    target: Damageable | Damageable[],
+    readonly definition: WeaponDefinition = weapon,
+    private readonly map: MapDefinition = mvpRun.map,
+  ) {
+    this.#mag = definition.capacity;
+    this.#reserve = definition.reserve;
     this.targets = Array.isArray(target) ? target : [target];
   }
   #cooldown = 0;
@@ -144,7 +141,7 @@ export class Combat {
   supply(rounds: number) {
     if (!Number.isSafeInteger(rounds) || rounds <= 0) return false;
     const before = this.#reserve;
-    this.#reserve = Math.min(120, before + rounds);
+    this.#reserve = Math.min(this.definition.reserveCapacity, before + rounds);
     return this.#reserve > before;
   }
   cancelTransientEffects() {
@@ -156,7 +153,7 @@ export class Combat {
     origin: Point,
     fire?: Point,
     reload = false,
-    damagePerShot: number = weapon.damage,
+    damagePerShot: number = this.definition.damage,
   ) {
     const advance = (v: number) => (v - dt < 1e-9 ? 0 : v - dt);
     this.#flash = advance(this.#flash);
@@ -164,20 +161,39 @@ export class Combat {
     if (this.#reload > 0) {
       this.#reload = advance(this.#reload);
       if (!this.#reload) {
-        const count = Math.min(weapon.capacity - this.#mag, this.#reserve);
+        const count = Math.min(
+          this.definition.capacity - this.#mag,
+          this.#reserve,
+        );
         this.#mag += count;
         this.#reserve -= count;
       }
     }
-    if (reload && this.#mag < weapon.capacity && this.#reserve && !this.#reload)
-      this.#reload = weapon.reload;
-    if (!fire || this.#reload || this.#cooldown || this.#mag < weapon.cost)
+    if (
+      reload &&
+      this.#mag < this.definition.capacity &&
+      this.#reserve &&
+      !this.#reload
+    )
+      this.#reload = this.definition.reload;
+    if (
+      !fire ||
+      this.#reload ||
+      this.#cooldown ||
+      this.#mag < this.definition.cost
+    )
       return;
-    const hit = resolveShot(origin, fire, this.targets);
+    const hit = resolveShot(
+      origin,
+      fire,
+      this.targets,
+      this.map,
+      this.definition,
+    );
     if (!hit) return;
-    this.#mag -= weapon.cost;
-    this.#cooldown = weapon.cooldown;
-    this.#flash = 0.12;
+    this.#mag -= this.definition.cost;
+    this.#cooldown = this.definition.cooldown;
+    this.#flash = this.definition.flashSeconds;
     const target = this.targets.find((t) => t.id === hit.targetId);
     const damage = target ? Math.min(target.health, damagePerShot) : 0;
     if (target) target.health -= damage;

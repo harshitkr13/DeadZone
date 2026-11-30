@@ -1,3 +1,4 @@
+import { mvpRun, RunConfiguration } from "../content/runConfiguration";
 import { createInputManager } from "../input/inputManager";
 import { createDevelopmentScene } from "../rendering/developmentScene";
 import { createDiagnostics } from "../ui/developmentDiagnostics";
@@ -6,7 +7,12 @@ import { GameRuntime } from "./gameRuntime";
 const mounted = new WeakMap<HTMLElement, () => void>();
 type DebugWindow = Window & { render_game_to_text?: () => string };
 
-export function mountGame(host: HTMLElement) {
+export function mountGame(
+  host: HTMLElement,
+  configuration: RunConfiguration = mvpRun,
+) {
+  if (!(configuration instanceof RunConfiguration))
+    throw new TypeError("Expected a validated run configuration");
   mounted.get(host)?.();
   const events = new AbortController();
   const options = { signal: events.signal };
@@ -19,62 +25,65 @@ export function mountGame(host: HTMLElement) {
   const debugWindow: DebugWindow = window;
 
   const queuedShop: ("ammo" | "heal" | "damage" | "next")[] = [];
-  const game = new GameRuntime({
-    scheduler: {
-      request: (callback) => window.requestAnimationFrame(callback),
-      cancel: (id) => window.cancelAnimationFrame(id),
-    },
-    draw: (player, elapsed, reset) => {
-      scene?.draw(player, elapsed, reset);
-      diagnostics?.updateCombat(player);
-    },
-    command: () => {
-      const held = (code: string) => Number(input?.isHeld(code) ?? false);
-      const click = queuedShop.shift();
-      return {
-        shop:
-          click ??
-          (input?.consumePress("KeyN")
-            ? "next"
-            : input?.consumePress("Digit1")
-              ? "ammo"
-              : input?.consumePress("Digit2")
-                ? "heal"
-                : input?.consumePress("Digit3")
-                  ? "damage"
-                  : undefined),
-        right: held("KeyD") - held("KeyA"),
-        forward: held("KeyW") - held("KeyS"),
-        sprint: !!(held("ShiftLeft") || held("ShiftRight")),
-        fire: input?.consumeFire(),
-        reload: input?.consumePress("KeyR"),
-        aim: scene?.aim(input?.pointer()),
-      };
-    },
-    publish: (current) => diagnostics?.update(current),
-    clearInput: () => {
-      queuedShop.length = 0;
-      input?.clear();
-    },
-    endInputStep: () => input?.endStep(),
-    release() {
-      try {
-        events.abort();
-      } finally {
+  const game = new GameRuntime(
+    {
+      scheduler: {
+        request: (callback) => window.requestAnimationFrame(callback),
+        cancel: (id) => window.cancelAnimationFrame(id),
+      },
+      draw: (player, elapsed, reset) => {
+        scene?.draw(player, elapsed, reset);
+        diagnostics?.updateCombat(player);
+      },
+      command: () => {
+        const held = (code: string) => Number(input?.isHeld(code) ?? false);
+        const click = queuedShop.shift();
+        return {
+          shop:
+            click ??
+            (input?.consumePress("KeyN")
+              ? "next"
+              : input?.consumePress("Digit1")
+                ? "ammo"
+                : input?.consumePress("Digit2")
+                  ? "heal"
+                  : input?.consumePress("Digit3")
+                    ? "damage"
+                    : undefined),
+          right: held("KeyD") - held("KeyA"),
+          forward: held("KeyW") - held("KeyS"),
+          sprint: !!(held("ShiftLeft") || held("ShiftRight")),
+          fire: input?.consumeFire(),
+          reload: input?.consumePress("KeyR"),
+          aim: scene?.aim(input?.pointer()),
+        };
+      },
+      publish: (current) => diagnostics?.update(current),
+      clearInput: () => {
+        queuedShop.length = 0;
+        input?.clear();
+      },
+      endInputStep: () => input?.endStep(),
+      release() {
         try {
-          input?.dispose();
+          events.abort();
         } finally {
-          scene?.dispose();
+          try {
+            input?.dispose();
+          } finally {
+            scene?.dispose();
+          }
         }
-      }
+      },
+      reportError(error) {
+        console.error("DeadZone runtime failed", error);
+        errorMessage.textContent =
+          "DeadZone could not run the scene. Check that WebGL 2 is available, then reload.";
+        host.append(errorMessage);
+      },
     },
-    reportError(error) {
-      console.error("DeadZone runtime failed", error);
-      errorMessage.textContent =
-        "DeadZone could not run the scene. Check that WebGL 2 is available, then reload.";
-      host.append(errorMessage);
-    },
-  });
+    configuration,
+  );
 
   function readState() {
     return JSON.stringify({
@@ -103,24 +112,32 @@ export function mountGame(host: HTMLElement) {
   mounted.set(host, dispose);
   if (import.meta.env.DEV) debugWindow.render_game_to_text = readState;
   game.start(() => {
-    diagnostics = createDiagnostics(host, {
-      shop: (item) => {
-        if (
-          game.state === "running" &&
-          game.player.run.state === "intermission" &&
-          queuedShop.at(-1) !== "next"
-        )
-          queuedShop.push(item);
+    diagnostics = createDiagnostics(
+      host,
+      {
+        shop: (item) => {
+          if (
+            game.state === "running" &&
+            game.player.run.state === "intermission" &&
+            queuedShop.at(-1) !== "next"
+          )
+            queuedShop.push(item);
+        },
+        toggle: () => game.togglePause(),
+        restart: () => game.restart(),
       },
-      toggle: () => game.togglePause(),
-      restart: () => game.restart(),
-    });
-    scene = createDevelopmentScene(host, {
-      resized: () => {
-        if (game.state === "paused") game.redraw();
+      configuration,
+    );
+    scene = createDevelopmentScene(
+      host,
+      {
+        resized: () => {
+          if (game.state === "paused") game.redraw();
+        },
+        context: (available) => game.setContextAvailable(available),
       },
-      context: (available) => game.setContextAvailable(available),
-    });
+      configuration,
+    );
     input = createInputManager(
       scene.canvas,
       window,

@@ -1,52 +1,79 @@
-import { Pursuer, grid, tuning } from "../enemy/pursuer";
-import { type Point } from "../world/salvageYard";
-
-const counts = [2, 4, 6] as const;
-const spawnPoints = [
-  { x: 7.25, z: 1.25 },
-  { x: -12.25, z: 6.25 },
-  { x: 12.25, z: -8.25 },
-  { x: -9.25, z: -13.25 },
-  { x: 2.25, z: 13.25 },
-  { x: -14.25, z: -1.25 },
-].filter((point) => grid.walkable(grid.index(point)));
+import { Pursuer } from "../enemy/pursuer";
+import { mvpRun, type RunConfiguration } from "../content/runConfiguration";
+import type { Point } from "../world/salvageYard";
 
 export class SurvivalEncounter {
-  enemies: Pursuer[] = [new Pursuer()];
+  enemies: Pursuer[] = [];
   pickups: { id: string; x: number; z: number }[] = [];
   state: "active" | "intermission" | "victory" | "defeat" = "active";
   wave = 1;
-  pending = 1;
+  pending: number;
   currency = 0;
   damageLevel = 0;
   shopMessage = "";
   eliminated = 0;
-  #serial = 1;
-  #spawnTicks = 240;
+  #serial = 0;
+  #spawnTicks: number;
   #turn = 0;
+
+  constructor(readonly config: RunConfiguration = mvpRun) {
+    const first = config.waves[0];
+    this.pending = first.schedule.length;
+    this.#spawnTicks = first.firstSpawnTicks;
+    if (first.firstSpawnTicks === 0) {
+      this.enemies.push(this.makeEnemy(config.map.enemySpawns[0]));
+      this.pending--;
+      this.#spawnTicks = first.intervalTicks;
+    }
+  }
+  private get definition() {
+    return this.config.waves[this.wave - 1];
+  }
+  private makeEnemy(position: Point) {
+    const profile =
+      this.definition.schedule[this.definition.schedule.length - this.pending];
+    return new Pursuer(
+      profile.definition.id + "-" + ++this.#serial,
+      position,
+      profile,
+      this.config.map,
+    );
+  }
 
   advance(player: Point, radius: number, dt: number) {
     let damage = 0;
     if (this.state !== "active") return damage;
-    if (this.pending && --this.#spawnTicks <= 0) {
+    if (this.pending && this.#spawnTicks > 0) this.#spawnTicks--;
+    if (
+      this.pending &&
+      this.#spawnTicks === 0 &&
+      this.enemies.filter((e) => e.health > 0).length < this.definition.maxAlive
+    ) {
+      const spawnPoints = this.config.map.enemySpawns;
+      const profile =
+        this.definition.schedule[
+          this.definition.schedule.length - this.pending
+        ];
+      const enemyRadius = profile.definition.radius;
       const point = Array.from(
         { length: spawnPoints.length },
         (_, offset) =>
           spawnPoints[(this.#serial + offset) % spawnPoints.length],
       ).find(
         (p) =>
-          Math.hypot(p.x - player.x, p.z - player.z) >= 5 &&
+          Math.hypot(p.x - player.x, p.z - player.z) >=
+            Math.max(5, radius + enemyRadius) &&
           this.enemies.every(
             (e) =>
               !e.health ||
-              Math.hypot(e.x - p.x, e.z - p.z) >= 2 * tuning.radius,
+              Math.hypot(e.x - p.x, e.z - p.z) >= e.radius + enemyRadius,
           ),
       );
       if (point) {
-        this.enemies.push(new Pursuer("pursuer-" + ++this.#serial, point));
+        this.enemies.push(this.makeEnemy(point));
         this.pending--;
       }
-      this.#spawnTicks = point ? 120 : 15;
+      this.#spawnTicks = point ? this.definition.intervalTicks : 15;
     }
     const n = this.enemies.length;
     let nextTurn = this.#turn;
@@ -82,8 +109,12 @@ export class SurvivalEncounter {
       return;
     }
     this.pickups = this.pickups.filter((p) => {
-      if (Math.hypot(player.x - p.x, player.z - p.z) > 1.25) return true;
-      this.currency += 5;
+      if (
+        Math.hypot(player.x - p.x, player.z - p.z) >
+        this.config.economy.pickupRadius
+      )
+        return true;
+      this.currency += this.config.economy.reward;
       return false;
     });
     if (
@@ -91,15 +122,16 @@ export class SurvivalEncounter {
       !this.pending &&
       this.enemies.every((e) => !e.health)
     )
-      this.state = this.wave === counts.length ? "victory" : "intermission";
+      this.state =
+        this.wave === this.config.waves.length ? "victory" : "intermission";
   }
   nextWave() {
     if (this.state !== "intermission") return;
     this.shopMessage = "";
     this.wave++;
-    this.pending = counts[this.wave - 1];
+    this.pending = this.definition.schedule.length;
     this.enemies.length = 0;
-    this.#spawnTicks = 1;
+    this.#spawnTicks = this.definition.firstSpawnTicks;
     this.state = "active";
   }
 }

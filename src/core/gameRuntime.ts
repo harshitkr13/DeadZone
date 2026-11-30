@@ -1,3 +1,4 @@
+import { mvpRun, type RunConfiguration } from "../content/runConfiguration";
 import { FixedStepClock } from "./fixedStepClock";
 import {
   type Command,
@@ -26,7 +27,7 @@ interface RuntimePorts {
 
 export class GameRuntime {
   #clock = new FixedStepClock();
-  #simulation = new PlayerWorldSimulation(this.#clock.stepSeconds);
+  #simulation: PlayerWorldSimulation;
   #state: GameState = "initializing";
   #frame: number | undefined;
   #generation = 0;
@@ -40,7 +41,15 @@ export class GameRuntime {
   #frameMs: number | null = null;
   #released = false;
 
-  constructor(private readonly ports: RuntimePorts) {}
+  constructor(
+    private readonly ports: RuntimePorts,
+    configuration: RunConfiguration = mvpRun,
+  ) {
+    this.#simulation = new PlayerWorldSimulation(
+      this.#clock.stepSeconds,
+      configuration,
+    );
+  }
 
   get state() {
     return this.#state;

@@ -1,34 +1,30 @@
-import { NavigationGrid } from "./navigation";
-import { move, yard, validateWorld, type Point } from "../world/salvageYard";
+import {
+  mvpRun,
+  pursuer,
+  type EnemyProfile,
+  type MapDefinition,
+} from "../content/runConfiguration";
+import { move, type Point } from "../world/salvageYard";
 import { coverDistance } from "../combat/combat";
-export const tuning = Object.freeze({
-  health: 100,
-  speed: 2.8,
-  radius: 0.4,
-  damage: 15,
-  reach: 1.2,
-  windup: 0.5,
-  recovery: 0.8,
-  cell: 0.5,
-  refresh: 0.25,
-});
-if (Object.values(tuning).some((v) => !Number.isFinite(v) || v <= 0))
-  throw Error("Invalid Pursuer tuning");
-export const grid = new NavigationGrid(yard, tuning.cell, tuning.radius);
-const spawn = { x: 7.25, z: 1.25 };
-validateWorld({ ...yard, spawn }, tuning.radius);
+export const tuning = Object.freeze({ ...pursuer, cell: mvpRun.map.cellSize });
+const defaultProfile = mvpRun.waves[0].schedule[0];
+export const grid = defaultProfile.grid;
 export class Pursuer {
   constructor(
     readonly id = "pursuer-1",
-    position: Point = spawn,
+    position: Point = mvpRun.map.enemySpawns[0],
+    private readonly profile: EnemyProfile = defaultProfile,
+    private readonly map: MapDefinition = mvpRun.map,
   ) {
+    this.radius = profile.definition.radius;
+    this.health = profile.definition.health;
     this.x = position.x;
     this.z = position.z;
   }
-  readonly radius = tuning.radius;
-  x = spawn.x;
-  z = spawn.z;
-  health: number = tuning.health;
+  readonly radius: number;
+  x: number;
+  z: number;
+  health: number;
   facing = 0;
   mode: "chase" | "windup" | "recovery" | "dead" = "chase";
   timer = 0;
@@ -44,7 +40,8 @@ export class Pursuer {
       x: this.x,
       z: this.z,
       health: this.health,
-      maxHealth: tuning.health,
+      maxHealth: this.profile.definition.health,
+      name: this.profile.definition.name,
       radius: this.radius,
       facing: this.facing,
       mode: this.mode,
@@ -66,20 +63,21 @@ export class Pursuer {
       this.#route.length = 0;
       return 0;
     }
+    const { definition: tuning, grid, damage } = this.profile;
     const dx = player.x - this.x,
       dz = player.z - this.z,
       dist = Math.hypot(dx, dz);
     const reachable =
       dist <= tuning.reach &&
       (dist === 0 ||
-        coverDistance(this, dx / dist, dz / dist, dist) === Infinity);
+        coverDistance(this, dx / dist, dz / dist, dist, this.map) === Infinity);
     if (this.mode === "windup" || this.mode === "recovery") {
       this.timer = Math.max(0, this.timer - dt);
       if (this.timer > 1e-9) return 0;
       if (this.mode === "windup") {
         this.mode = "recovery";
         this.timer = tuning.recovery;
-        return reachable ? tuning.damage : 0;
+        return reachable ? damage : 0;
       }
       this.mode = "chase";
       this.timer = 0;
@@ -123,8 +121,8 @@ export class Pursuer {
       wx * fraction,
       wz * fraction,
       this.radius,
-      yard.half,
-      yard.solids,
+      this.map.half,
+      this.map.solids,
     );
     if (Math.hypot(p.x - player.x, p.z - player.z) < this.radius + playerRadius)
       return 0;
@@ -148,8 +146,8 @@ export class Pursuer {
           -wz * fraction * sign,
           wx * fraction * sign,
           this.radius,
-          yard.half,
-          yard.solids,
+          this.map.half,
+          this.map.solids,
         );
         if (
           blocked(side) ||

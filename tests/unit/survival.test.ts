@@ -1,3 +1,7 @@
+import {
+  mvpDefinition,
+  RunConfiguration,
+} from "../../src/content/runConfiguration";
 import { expect, it } from "vitest";
 import { PlayerWorldSimulation } from "../../src/simulation/playerWorldSimulation";
 import { Combat } from "../../src/combat/combat";
@@ -77,8 +81,17 @@ import { SurvivalEncounter } from "../../src/simulation/survivalEncounter";
 import { Pursuer, grid, tuning } from "../../src/enemy/pursuer";
 
 it("defers a blocked spawn and gives the released candidate a unique live actor", () => {
-  const encounter = new SurvivalEncounter(),
-    player = { x: 0, z: 0 };
+  const wave = mvpDefinition.waves[0];
+  const encounter = new SurvivalEncounter(
+    new RunConfiguration({
+      ...mvpDefinition,
+      waves: [
+        { ...wave, maxAlive: 7, groups: [{ enemyId: "pursuer", count: 7 }] },
+      ],
+    }),
+  );
+  encounter.pending = 1;
+  const player = { x: 0, z: 0 };
   const points = [
     [7.25, 1.25],
     [-12.25, 6.25],
