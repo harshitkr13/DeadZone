@@ -31,3 +31,5 @@ Follow [collaboration rules](../../AGENTS.md). Record material design decisions 
 Before measuring the provisional 60 FPS target, document the reference machine. Final performance budgets, exact key bindings, upgrade balance, later map identities, boss placement and unlock order remain open. The developer will choose the distribution license and verify submission and AI-assistance terms before relying on RustLabs eligibility.
 
 The local [Phase 05 encounter report](../phase-reports/05-enemy-ai.md) records Pursuer behavior, verification and review limits.
+
+Phase 05 is merged. The local [Phase 06 survival implementation](../phase-reports/06-survival-mvp.md) adds three waves, collectible supplies, intermission purchases and run outcomes.

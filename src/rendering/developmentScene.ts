@@ -41,7 +41,10 @@ export function createDevelopmentScene(
 
   let renderer: WebGLRenderer | undefined;
   let observer: ResizeObserver | undefined;
-  let enemyBody: Mesh, tracer: Mesh, impact: Mesh, muzzle: Mesh;
+  const enemyBodies: Mesh[] = [];
+  const slots = new Map<string, Mesh>();
+  const pickupBodies: Mesh[] = [];
+  let tracer: Mesh, impact: Mesh, muzzle: Mesh;
   const actor = new Group();
   const ray = new Raycaster(),
     ground = new Plane(new Vector3(0, 1, 0), 0),
@@ -118,17 +121,32 @@ export function createDevelopmentScene(
       }
       needsResize = false;
     }
-    const { shot, flash, health } = player.combat;
-    enemyBody.scale.y = health > 0 ? 1 : 0.14;
-    enemyBody.position.set(
-      player.enemy.x,
-      enemyBody.scale.y * 0.55,
-      player.enemy.z,
-    );
-    enemyBody.rotation.y = player.enemy.facing;
-    (enemyBody.material as MeshStandardMaterial).emissive.setHex(
-      player.enemy.mode === "windup" ? 0xffaa28 : 0,
-    );
+    const { shot, flash } = player.combat;
+    for (const [id, body] of slots) {
+      if (!player.enemies.some((e) => e.id === id)) {
+        body.visible = false;
+        slots.delete(id);
+      }
+    }
+    player.enemies.forEach((enemy) => {
+      let body = slots.get(enemy.id);
+      if (!body) {
+        body = enemyBodies.find((mesh) => !mesh.visible)!;
+        slots.set(enemy.id, body);
+      }
+      body.visible = true;
+      body.scale.y = enemy.health > 0 ? 1 : 0.14;
+      body.position.set(enemy.x, body.scale.y * 0.55, enemy.z);
+      body.rotation.y = enemy.facing;
+      (body.material as MeshStandardMaterial).emissive.setHex(
+        enemy.mode === "windup" ? 0xffaa28 : 0,
+      );
+    });
+    pickupBodies.forEach((body, i) => {
+      const pickup = player.run.pickups[i];
+      body.visible = !!pickup;
+      if (pickup) body.position.set(pickup.x, 0.32, pickup.z);
+    });
     tracer.visible = impact.visible = muzzle.visible = !!shot && flash > 0;
     if (shot && flash > 0) {
       tracer.position.set(
@@ -259,9 +277,16 @@ export function createDevelopmentScene(
       6,
     );
     resources.push(drum);
-    enemyBody = new Mesh(drum, material(0xf06c53));
-    block(0, 0.24, 0.23, 0.32, 0.09, 0.23, stripe, enemyBody);
-    scene.add(enemyBody);
+    for (let i = 0; i < 6; i++) {
+      const enemyBody = new Mesh(drum, material(0xf06c53));
+      block(0, 0.24, 0.23, 0.32, 0.09, 0.23, stripe, enemyBody);
+      scene.add(enemyBody);
+      enemyBody.visible = false;
+      enemyBodies.push(enemyBody);
+    }
+    const supplyMaterial = material(0x41e9b7);
+    for (let i = 0; i < 12; i++)
+      pickupBodies.push(block(0, 0, 0, 0.34, 0.48, 0.34, supplyMaterial));
     const bright = material(0xffdc84);
     bright.emissive.setHex(0xd88b21);
     tracer = block(0, 0, 0, 1, 1, 1, bright);

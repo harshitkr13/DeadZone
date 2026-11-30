@@ -14,3 +14,5 @@ Phase 03 procedural assets were authored by Codex under developer authorization 
 Phase 04 original procedural assets, authored by Codex under developer authorization, include the rectangular starter-weapon mesh, coral cylindrical training beacon and its flattened eliminated pose, luminous muzzle marker, tracer and impact marker. These reuse scene-owned Three.js primitives and materials with no imported art.
 
 Phase 05 replaces the training beacon with a rust-colored tapered Pursuer, facing plate, amber windup material and flattened elimination pose. Codex authored the procedural geometry, transforms and material choices in src/rendering/developmentScene.ts using scene-owned Three.js primitives. No downloaded assets. Developer review pending.
+
+Phase 06 supply marker — Codex created the mint-green upright marker procedurally in src/rendering/developmentScene.ts from the scene-owned box geometry and one shared material. The six pooled Pursuer instances reuse the original Phase 05 procedural design. No external asset inputs.
