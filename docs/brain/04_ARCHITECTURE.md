@@ -21,3 +21,5 @@ For a significant change, record the context, alternatives, trade-offs, status a
 Combat belongs to the fixed-step player simulation. Input captures a ground point on canvas press. The scene draws the immutable shot outcome from simulation coordinates. Combat HUD updates are keyed to displayed values.
 
 PlayerWorldSimulation owns one Pursuer and supplies its damageable state to combat. NavigationGrid derives static clearance from the shared yard. Enemy decisions run on the player fixed step. Scene and HUD consume snapshots.
+
+SurvivalEncounter owns the wave, stable enemy IDs, spawn countdown, scheduling cursor, supplies and pickups. PlayerWorldSimulation applies commands, advances weapon and actor state, then resolves rewards and terminal transitions. Rendering reuses six enemy meshes keyed by live wave IDs and twelve pickup slots.

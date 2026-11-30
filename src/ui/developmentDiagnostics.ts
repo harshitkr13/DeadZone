@@ -6,7 +6,11 @@ import { weapon } from "../combat/combat";
 import { config, type Player } from "../simulation/playerWorldSimulation";
 export function createDiagnostics(
   host: HTMLElement,
-  controls: { toggle(): void; restart(): void },
+  controls: {
+    shop(item: "ammo" | "heal" | "damage" | "next"): void;
+    toggle(): void;
+    restart(): void;
+  },
 ) {
   const panel = document.createElement("section");
   panel.className = "development-diagnostics";
@@ -51,6 +55,23 @@ export function createDiagnostics(
     signal: events.signal,
   });
 
+  const shop = document.createElement("div");
+  panel.append(shop);
+  for (const [id, label] of [
+    ["ammo", "Ammo +24 (2)"],
+    ["heal", "Heal +40 (3)"],
+    ["damage", "Damage +10 (5)"],
+    ["next", "Start next wave"],
+  ] as const) {
+    const button = document.createElement("button");
+    button.textContent = label;
+    button.type = "button";
+    button.addEventListener("click", () => controls.shop(id), {
+      signal: events.signal,
+    });
+    shop.append(button);
+  }
+  shop.hidden = true;
   let previousHealth = -1,
     lastMagazine = -1,
     lastReserve = -1,
@@ -58,22 +79,41 @@ export function createDiagnostics(
   let lastStatus = "",
     lastPlayerHealth = -1;
   function updateCombat(player: Player) {
+    shop.hidden = player.run.state !== "intermission";
     const c = player.combat;
     const status =
-      player.health === 0
-        ? "Defeated - restart"
-        : player.enemy.mode === "dead"
-          ? "Pursuer eliminated"
-          : player.enemy.mode === "windup"
+      "Wave " +
+      player.run.wave +
+      "/3 · " +
+      player.run.currency +
+      " supplies · " +
+      player.enemies.filter((e) => e.health > 0).length +
+      " alive · " +
+      player.run.pending +
+      " pending · " +
+      (player.run.state === "victory"
+        ? "Victory · " + player.run.eliminated + " eliminated · Restart"
+        : player.run.state === "intermission"
+          ? "Intermission · Damage level " +
+            player.run.damageLevel +
+            "/2 · " +
+            player.run.shopMessage
+          : player.enemies.some((e) => e.mode === "windup")
             ? "Incoming strike"
-            : player.enemy.mode;
+            : player.combat.magazine + player.combat.reserve === 0
+              ? "R Emergency supply +6"
+              : "") +
+      (player.health === 0
+        ? "Defeated · " + player.run.eliminated + " eliminated · Restart"
+        : "");
     if (player.health !== lastPlayerHealth) {
       health(player.health);
       lastPlayerHealth = player.health;
     }
-    if (previousHealth !== c.health) {
-      targetMeter(c.health);
-      previousHealth = c.health;
+    const enemyHealth = player.enemies.find((e) => e.health > 0)?.health ?? 0;
+    if (previousHealth !== enemyHealth) {
+      targetMeter(enemyHealth);
+      previousHealth = enemyHealth;
     }
     const reloadTenths = Math.ceil(c.reload * 10);
     if (

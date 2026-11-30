@@ -1,5 +1,6 @@
+import { SurvivalEncounter } from "./survivalEncounter";
 import { Pursuer } from "../enemy/pursuer";
-import { Combat } from "../combat/combat";
+import { Combat, weapon } from "../combat/combat";
 import { move, yard, validateWorld, type Point } from "../world/salvageYard";
 export const config = Object.freeze({
   health: 100,
@@ -21,6 +22,7 @@ export interface Command {
   aim?: Point;
   fire?: Point;
   reload?: boolean;
+  shop?: "heal" | "ammo" | "damage" | "next";
 }
 function initial() {
   return {
@@ -37,12 +39,24 @@ export type Player = Readonly<
   ReturnType<typeof initial> & {
     combat: Combat["state"];
     enemy: Pursuer["snapshot"];
+    enemies: Pursuer["snapshot"][];
+    run: {
+      state: SurvivalEncounter["state"];
+      wave: number;
+      pending: number;
+      currency: number;
+      shopMessage: string;
+      damageLevel: number;
+      eliminated: number;
+      pickups: SurvivalEncounter["pickups"];
+    };
   }
 >;
 export class PlayerWorldSimulation {
   #player = initial();
-  #enemy = new Pursuer();
-  #combat = new Combat(this.#enemy);
+  #run = new SurvivalEncounter();
+  #initialEnemy = this.#run.enemies[0];
+  #combat = new Combat(this.#run.enemies);
   #delay = 0;
   #exhausted = false;
   ticks = 0;
@@ -54,7 +68,18 @@ export class PlayerWorldSimulation {
     return {
       ...this.#player,
       combat: this.#combat.state,
-      enemy: this.#enemy.snapshot,
+      enemy: (this.#run.enemies[0] ?? this.#initialEnemy).snapshot,
+      enemies: this.#run.enemies.map((e) => e.snapshot),
+      run: {
+        state: this.#run.state,
+        wave: this.#run.wave,
+        pending: this.#run.pending,
+        currency: this.#run.currency,
+        shopMessage: this.#run.shopMessage,
+        damageLevel: this.#run.damageLevel,
+        eliminated: this.#run.eliminated,
+        pickups: this.#run.pickups.map((p) => ({ ...p })),
+      },
     };
   }
   get seconds() {
@@ -62,14 +87,15 @@ export class PlayerWorldSimulation {
   }
   reset() {
     this.#player = initial();
-    this.#enemy = new Pursuer();
-    this.#combat = new Combat(this.#enemy);
+    this.#run = new SurvivalEncounter();
+    this.#initialEnemy = this.#run.enemies[0];
+    this.#combat = new Combat(this.#run.enemies);
     this.#delay = 0;
     this.#exhausted = false;
     this.ticks = 0;
   }
   step(cmd?: Command) {
-    if (this.#player.health <= 0) return;
+    if (this.#player.health <= 0 || this.#run.state === "victory") return;
     this.ticks++;
     const p = this.#player,
       dt = this.stepSeconds;
@@ -91,9 +117,11 @@ export class PlayerWorldSimulation {
       yard.solids,
     );
     if (
-      this.#enemy.health > 0 &&
-      Math.hypot(pos.x - this.#enemy.x, pos.z - this.#enemy.z) <
-        config.radius + this.#enemy.radius
+      this.#run.enemies.some(
+        (e) =>
+          e.health > 0 &&
+          Math.hypot(pos.x - e.x, pos.z - e.z) < config.radius + e.radius,
+      )
     ) {
       pos.x = p.x;
       pos.z = p.z;
@@ -111,7 +139,48 @@ export class PlayerWorldSimulation {
     } else if (this.#delay > 1e-9) this.#delay = Math.max(0, this.#delay - dt);
     else p.stamina = Math.min(config.stamina, p.stamina + config.regen * dt);
     const aim = cmd?.fire ?? cmd?.aim;
-    this.#combat.step(dt, p, cmd?.fire, cmd?.reload);
+    const run = this.#run;
+    if (run.state === "intermission" && cmd?.shop) {
+      run.shopMessage = "Purchase unavailable: check supplies and capacity.";
+      if (cmd.shop === "next") run.nextWave();
+      else if (
+        cmd.shop === "damage" &&
+        run.damageLevel < 2 &&
+        run.currency >= 5
+      ) {
+        run.currency -= 5;
+        run.damageLevel++;
+        run.shopMessage = "Damage upgraded";
+      } else if (
+        cmd.shop === "heal" &&
+        p.health < config.health &&
+        run.currency >= 3
+      ) {
+        run.currency -= 3;
+        run.shopMessage = "Health restored";
+        p.health = Math.min(config.health, p.health + 40);
+      } else if (
+        cmd.shop === "ammo" &&
+        run.currency >= 2 &&
+        this.#combat.supply(24)
+      ) {
+        run.currency -= 2;
+        run.shopMessage = "Reserve refilled";
+      }
+    }
+    if (
+      this.#combat.state.magazine === 0 &&
+      this.#combat.state.reserve === 0 &&
+      cmd?.reload
+    )
+      this.#combat.supply(6);
+    this.#combat.step(
+      dt,
+      p,
+      run.state === "active" ? cmd?.fire : undefined,
+      cmd?.reload,
+      weapon.damage + 10 * run.damageLevel,
+    );
     if (aim) {
       const dx = aim.x - p.x,
         dz = aim.z - p.z;
@@ -122,8 +191,9 @@ export class PlayerWorldSimulation {
       )
         p.facing = Math.atan2(dx, dz);
     }
-    p.health = Math.max(0, p.health - this.#enemy.step(dt, p, config.radius));
-    if (p.health === 0) {
+    p.health = Math.max(0, p.health - this.#run.advance(p, config.radius, dt));
+    this.#run.finish(p, p.health);
+    if (run.state === "victory" || p.health === 0) {
       p.moving = false;
       p.sprinting = false;
       this.#combat.cancelTransientEffects();

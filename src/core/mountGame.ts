@@ -18,6 +18,7 @@ export function mountGame(host: HTMLElement) {
   let diagnostics: ReturnType<typeof createDiagnostics> | undefined;
   const debugWindow: DebugWindow = window;
 
+  const queuedShop: ("ammo" | "heal" | "damage" | "next")[] = [];
   const game = new GameRuntime({
     scheduler: {
       request: (callback) => window.requestAnimationFrame(callback),
@@ -29,7 +30,19 @@ export function mountGame(host: HTMLElement) {
     },
     command: () => {
       const held = (code: string) => Number(input?.isHeld(code) ?? false);
+      const click = queuedShop.shift();
       return {
+        shop:
+          click ??
+          (input?.consumePress("KeyN")
+            ? "next"
+            : input?.consumePress("Digit1")
+              ? "ammo"
+              : input?.consumePress("Digit2")
+                ? "heal"
+                : input?.consumePress("Digit3")
+                  ? "damage"
+                  : undefined),
         right: held("KeyD") - held("KeyA"),
         forward: held("KeyW") - held("KeyS"),
         sprint: !!(held("ShiftLeft") || held("ShiftRight")),
@@ -39,7 +52,10 @@ export function mountGame(host: HTMLElement) {
       };
     },
     publish: (current) => diagnostics?.update(current),
-    clearInput: () => input?.clear(),
+    clearInput: () => {
+      queuedShop.length = 0;
+      input?.clear();
+    },
     endInputStep: () => input?.endStep(),
     release() {
       try {
@@ -88,6 +104,14 @@ export function mountGame(host: HTMLElement) {
   if (import.meta.env.DEV) debugWindow.render_game_to_text = readState;
   game.start(() => {
     diagnostics = createDiagnostics(host, {
+      shop: (item) => {
+        if (
+          game.state === "running" &&
+          game.player.run.state === "intermission" &&
+          queuedShop.at(-1) !== "next"
+        )
+          queuedShop.push(item);
+      },
       toggle: () => game.togglePause(),
       restart: () => game.restart(),
     });

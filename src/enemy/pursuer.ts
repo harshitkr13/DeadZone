@@ -14,11 +14,17 @@ export const tuning = Object.freeze({
 });
 if (Object.values(tuning).some((v) => !Number.isFinite(v) || v <= 0))
   throw Error("Invalid Pursuer tuning");
-const grid = new NavigationGrid(yard, tuning.cell, tuning.radius);
+export const grid = new NavigationGrid(yard, tuning.cell, tuning.radius);
 const spawn = { x: 7.25, z: 1.25 };
 validateWorld({ ...yard, spawn }, tuning.radius);
 export class Pursuer {
-  readonly id = "pursuer-1";
+  constructor(
+    readonly id = "pursuer-1",
+    position: Point = spawn,
+  ) {
+    this.x = position.x;
+    this.z = position.z;
+  }
   readonly radius = tuning.radius;
   x = spawn.x;
   z = spawn.z;
@@ -47,7 +53,13 @@ export class Pursuer {
       expanded: this.expanded,
     };
   }
-  step(dt: number, player: Point, playerRadius: number) {
+  step(
+    dt: number,
+    player: Point,
+    playerRadius: number,
+    allowSearch = true,
+    neighbors: readonly Pursuer[] = [],
+  ) {
     if (this.health <= 0) {
       this.mode = "dead";
       this.timer = 0;
@@ -81,6 +93,7 @@ export class Pursuer {
     this.#refresh = Math.max(0, this.#refresh - dt);
     const goal = grid.index(player);
     if (
+      allowSearch &&
       this.#refresh <= 1e-9 &&
       (goal !== this.#goal || this.#next >= this.#route.length)
     ) {
@@ -117,6 +130,41 @@ export class Pursuer {
       return 0;
     if (Math.hypot(p.x - this.x, p.z - this.z) < 1e-10) {
       this.#next = this.#route.length;
+      return 0;
+    }
+    const blocked = (point: Point) =>
+      neighbors.some(
+        (other) =>
+          other !== this &&
+          other.health > 0 &&
+          Math.hypot(other.x - point.x, other.z - point.z) <
+            other.radius + this.radius,
+      );
+    if (blocked(p)) {
+      // A short lateral step can clear an occupied waypoint. Replan from an open cell.
+      for (const sign of [1, -1]) {
+        const side = move(
+          this,
+          -wz * fraction * sign,
+          wx * fraction * sign,
+          this.radius,
+          yard.half,
+          yard.solids,
+        );
+        if (
+          blocked(side) ||
+          !grid.walkable(grid.index(side)) ||
+          Math.hypot(side.x - player.x, side.z - player.z) <
+            this.radius + playerRadius ||
+          Math.hypot(side.x - this.x, side.z - this.z) < 1e-9
+        )
+          continue;
+        this.facing = Math.atan2(side.x - this.x, side.z - this.z);
+        this.x = side.x;
+        this.z = side.z;
+        this.#next = this.#route.length;
+        break;
+      }
       return 0;
     }
     this.facing = Math.atan2(wx, wz);
