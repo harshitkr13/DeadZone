@@ -1,3 +1,4 @@
+import type { Projectiles } from "../combat/projectiles";
 import { Pursuer } from "../enemy/pursuer";
 import { mvpRun, type RunConfiguration } from "../content/runConfiguration";
 import type { Point } from "../world/salvageYard";
@@ -40,7 +41,12 @@ export class SurvivalEncounter {
     );
   }
 
-  advance(player: Point, radius: number, dt: number) {
+  advance(
+    player: Point,
+    radius: number,
+    dt: number,
+    projectiles?: Projectiles,
+  ) {
     let damage = 0;
     if (this.state !== "active") return damage;
     if (this.pending && this.#spawnTicks > 0) this.#spawnTicks--;
@@ -89,7 +95,14 @@ export class SurvivalEncounter {
         granted = true;
         nextTurn = (this.#turn + i + 1) % n;
       }
-      damage += e.step(dt, player, radius, allowSearch, this.enemies);
+      damage += e.step(
+        dt,
+        player,
+        radius,
+        allowSearch,
+        this.enemies,
+        projectiles,
+      );
     }
     this.#turn = nextTurn;
     return damage;

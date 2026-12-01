@@ -13,9 +13,16 @@ export function createDiagnostics(
   configuration: RunConfiguration = mvpRun,
 ) {
   const { map, weapon, economy, waves } = configuration;
+  const firingLabel = {
+    "semi-auto-hitscan": "Semi-auto hitscan",
+    "auto-hitscan": "Automatic hitscan",
+    spread: "Semi-auto spread",
+    projectile: "Semi-auto projectile",
+  }[weapon.firing];
   const mapLabel = document.createElement("p");
   mapLabel.className = "development-label";
-  mapLabel.textContent = map.name;
+  mapLabel.textContent =
+    map.name + (configuration === mvpRun ? "" : " · Content preview");
   const panel = document.createElement("section");
   panel.className = "development-diagnostics";
   panel.setAttribute("aria-label", "Development diagnostics");
@@ -72,9 +79,15 @@ export function createDiagnostics(
     button: HTMLButtonElement;
   }[] = [];
   for (const [id, label] of [
-    ["ammo", `Ammo +${economy.ammoRounds} (${economy.ammoPrice})`],
+    [
+      "ammo",
+      `Ammo +${weapon.resupply?.purchase ?? economy.ammoRounds} (${economy.ammoPrice})`,
+    ],
     ["heal", `Heal +${economy.healAmount} (${economy.healPrice})`],
-    ["damage", `Damage +${economy.damageIncrease} (${economy.damagePrice})`],
+    [
+      "damage",
+      `Damage +${weapon.resupply?.damageIncrease ?? economy.damageIncrease} (${economy.damagePrice})`,
+    ],
     ["next", "Start next wave"],
   ] as const) {
     const button = document.createElement("button");
@@ -96,6 +109,10 @@ export function createDiagnostics(
   function updateCombat(player: Player) {
     shop.hidden = player.run.state !== "intermission";
     const c = player.combat;
+    const effectiveDamage =
+      weapon.damage +
+      (weapon.resupply?.damageIncrease ?? economy.damageIncrease) *
+        player.run.damageLevel;
     if (!shop.hidden) {
       const available = {
         ammo:
@@ -133,14 +150,15 @@ export function createDiagnostics(
             "/" +
             economy.damageLevels +
             " · " +
-            (weapon.damage + economy.damageIncrease * player.run.damageLevel) +
-            " damage · " +
             player.run.shopMessage
-          : player.enemies.some((e) => e.mode === "windup")
-            ? "Incoming strike"
-            : player.combat.magazine + player.combat.reserve === 0
-              ? "R Emergency supply +" + economy.emergencyRounds
-              : "") +
+          : player.enemies.some((e) => e.mode === "dash")
+            ? "Charge in progress"
+            : player.enemies.some((e) => e.mode === "windup")
+              ? "Incoming strike"
+              : player.combat.magazine + player.combat.reserve === 0
+                ? "R Emergency supply +" +
+                  (weapon.resupply?.emergency ?? economy.emergencyRounds)
+                : "") +
       (player.health === 0
         ? "Defeated · " + player.run.eliminated + " eliminated · Restart"
         : "");
@@ -168,6 +186,11 @@ export function createDiagnostics(
     lastReload = reloadTenths;
     ammo.textContent =
       weapon.name +
+      " · " +
+      firingLabel +
+      " · " +
+      effectiveDamage +
+      (weapon.firing === "spread" ? " damage/ray" : " damage") +
       " · " +
       c.magazine +
       " loaded / " +

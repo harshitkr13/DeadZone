@@ -7,3 +7,5 @@ At campaign milestones, update enduring progress once and save a small versioned
 Test repeated purchases, insufficient funds, restart, save/load round trips, invalid data and denied writes. Exact unlock order, prices and any mid-run resume feature need a developer decision.
 
 The survival MVP awards five supplies per collected Pursuer drop. Collection radius is 1.25 world units. In intermission, two supplies buy up to 24 reserve rounds (cap 120), three restore up to 40 health (cap 100), and five buy +10 shot damage (two levels). Movement, collection and reloading continue. Only an explicit next-wave command starts combat. Restart clears all run-local progress.
+
+The preview offers four weapons on fresh-run initialization. Refill quantities, emergency rounds and per-level damage bonuses follow the selected weapon. A Scattergun upgrade adds 2 per ray. Prices and the two-level cap follow the MVP economy.

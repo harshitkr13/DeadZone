@@ -25,7 +25,7 @@ export function mountGame(
   const debugWindow: DebugWindow = window;
 
   const queuedShop: ("ammo" | "heal" | "damage" | "next")[] = [];
-  const game = new GameRuntime(
+  const game: GameRuntime = new GameRuntime(
     {
       scheduler: {
         request: (callback) => window.requestAnimationFrame(callback),
@@ -38,7 +38,15 @@ export function mountGame(
       command: () => {
         const held = (code: string) => Number(input?.isHeld(code) ?? false);
         const click = queuedShop.shift();
+        const pointer = input?.pointer();
+        const automaticAim =
+          configuration.weapon.firing === "auto-hitscan" &&
+          pointer &&
+          pointer.buttons & 1
+            ? scene?.automaticAim(pointer, game.player)
+            : undefined;
         return {
+          automaticAim,
           shop:
             click ??
             (input?.consumePress("KeyN")
@@ -55,7 +63,7 @@ export function mountGame(
           sprint: !!(held("ShiftLeft") || held("ShiftRight")),
           fire: input?.consumeFire(),
           reload: input?.consumePress("KeyR"),
-          aim: scene?.aim(input?.pointer()),
+          aim: scene?.aim(pointer),
         };
       },
       publish: (current) => diagnostics?.update(current),

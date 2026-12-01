@@ -5,3 +5,5 @@ Proposed loop: enter the arena, read enemy approaches, move and aim, spend ammun
 The player trades stamina for space and ammunition for damage. Supply enough resources to recover from ordinary misses. Prototype with the Pursuer and a hitscan starter weapon. Give the Pursuer a clear attack telegraph. Test whether movement and aim feel readable before tuning prices or adding content.
 
 Difficulty presets should change documented parameters such as spawn budget and damage. Keep controls and core rules consistent across presets. Endless mode reuses wave rules with ongoing escalation and a best-wave record.
+
+The optional Phase 07B preview uses Salvage Yard, three mixed waves and a fresh-run weapon choice. The original Pursuer-only MVP remains the default.

@@ -1,3 +1,4 @@
+import type { Projectiles } from "./projectiles";
 import type { Point } from "../world/salvageYard";
 import {
   mvpRun,
@@ -50,7 +51,7 @@ export function resolveShot(
   aim: Point,
   targets: Damageable | Damageable[],
   map: MapDefinition = mvpRun.map,
-  definition: WeaponDefinition = weapon,
+  definition: Pick<WeaponDefinition, "range"> = weapon,
 ) {
   const dx = aim.x - origin.x,
     dz = aim.z - origin.z,
@@ -107,6 +108,8 @@ export function resolveShot(
   });
 }
 type Hit = NonNullable<ReturnType<typeof resolveShot>>;
+type Impact = Readonly<Hit & { damage: number; eliminated: boolean }>;
+type Shot = Readonly<Impact & { id: number; impacts: readonly Impact[] }>;
 export class Combat {
   #mag: number;
   #reserve: number;
@@ -115,6 +118,7 @@ export class Combat {
     target: Damageable | Damageable[],
     readonly definition: WeaponDefinition = weapon,
     private readonly map: MapDefinition = mvpRun.map,
+    private readonly projectiles?: Projectiles,
   ) {
     this.#mag = definition.capacity;
     this.#reserve = definition.reserve;
@@ -124,9 +128,8 @@ export class Combat {
   #reload = 0;
   #serial = 0;
   #flash = 0;
-  #shot?: Readonly<
-    Hit & { id: number; damage: number; eliminated: boolean; targetId?: string }
-  >;
+  #shot?: Shot;
+  #feedback: { shot: Shot; seconds: number }[] = [];
   get state() {
     return {
       magazine: this.#mag,
@@ -136,6 +139,7 @@ export class Combat {
       reload: this.#reload,
       flash: this.#flash,
       shot: this.#shot,
+      feedback: this.#feedback.map((entry) => entry.shot),
     };
   }
   supply(rounds: number) {
@@ -147,6 +151,7 @@ export class Combat {
   cancelTransientEffects() {
     this.#reload = 0;
     this.#flash = 0;
+    this.#feedback.length = 0;
   }
   step(
     dt: number,
@@ -157,6 +162,9 @@ export class Combat {
   ) {
     const advance = (v: number) => (v - dt < 1e-9 ? 0 : v - dt);
     this.#flash = advance(this.#flash);
+    for (const entry of this.#feedback) entry.seconds = advance(entry.seconds);
+    while (this.#feedback.length && !this.#feedback[0].seconds)
+      this.#feedback.shift();
     this.#cooldown = advance(this.#cooldown);
     if (this.#reload > 0) {
       this.#reload = advance(this.#reload);
@@ -183,25 +191,81 @@ export class Combat {
       this.#mag < this.definition.cost
     )
       return;
-    const hit = resolveShot(
+    const { firing, spread, range, projectileSpeed } = this.definition;
+    let primary = resolveShot(
       origin,
       fire,
-      this.targets,
+      firing === "projectile" ? [] : this.targets,
       this.map,
       this.definition,
     );
-    if (!hit) return;
+    if (!primary) return;
+    const impacts: Impact[] = [];
+    if (firing === "projectile") {
+      if (
+        !this.projectiles?.launch(origin, primary, {
+          owner: "player",
+          source: "player",
+          speed: projectileSpeed!,
+          remaining: range,
+          damage: damagePerShot,
+        })
+      )
+        return;
+      primary = Object.freeze({
+        ...primary,
+        endX: origin.x,
+        endZ: origin.z,
+        kind: "miss",
+        targetId: undefined,
+      });
+    } else {
+      // Resolve the volley against pre-shot health, then apply in ray order.
+      const hits = spread
+        ? Array.from({ length: spread.rays }, (_, index) => {
+            const angle =
+              ((index / (spread.rays - 1) - 0.5) * spread.degrees * Math.PI) /
+              180;
+            const { dx, dz } = primary!;
+            return resolveShot(
+              origin,
+              {
+                x: origin.x + dx * Math.cos(angle) - dz * Math.sin(angle),
+                z: origin.z + dx * Math.sin(angle) + dz * Math.cos(angle),
+              },
+              this.targets,
+              this.map,
+              this.definition,
+            )!;
+          })
+        : [primary];
+      for (const hit of hits) {
+        const target =
+          hit.targetId === undefined
+            ? undefined
+            : this.targets.find((t) => t.id === hit.targetId);
+        const damage = target ? Math.min(target.health, damagePerShot) : 0;
+        if (target) target.health -= damage;
+        impacts.push(
+          Object.freeze({
+            ...hit,
+            damage,
+            eliminated: damage > 0 && target?.health === 0,
+          }),
+        );
+      }
+    }
     this.#mag -= this.definition.cost;
     this.#cooldown = this.definition.cooldown;
     this.#flash = this.definition.flashSeconds;
-    const target = this.targets.find((t) => t.id === hit.targetId);
-    const damage = target ? Math.min(target.health, damagePerShot) : 0;
-    if (target) target.health -= damage;
     this.#shot = Object.freeze({
-      ...hit,
+      ...(impacts.find((hit) => hit.eliminated) ??
+        impacts.find((hit) => hit.damage > 0) ??
+        impacts[0] ?? { ...primary, damage: 0, eliminated: false }),
       id: ++this.#serial,
-      damage,
-      eliminated: damage > 0 && target?.health === 0,
+      impacts: Object.freeze(impacts),
     });
+    this.#feedback.push({ shot: this.#shot, seconds: this.#flash });
+    if (this.#feedback.length > 5) this.#feedback.shift();
   }
 }

@@ -25,3 +25,5 @@ PlayerWorldSimulation owns one Pursuer and supplies its damageable state to comb
 SurvivalEncounter owns the wave, stable enemy IDs, spawn countdown, scheduling cursor, supplies and pickups. PlayerWorldSimulation applies commands, advances weapon and actor state, then resolves rewards and terminal transitions. Rendering reuses six enemy meshes keyed by live wave IDs and twelve pickup slots.
 
 Phase 07A constructs one validated RunConfiguration before mounting the game. The simulation, combat, navigation, renderer and HUD receive the same selected layout and definitions. Restart replaces mutable run state and retains the configuration, navigation grids and scene pools. See the [Phase 07A report](../phase-reports/07a-configurable-gameplay-architecture.md).
+
+Phase 07B adds bounded, simulation-owned projectiles and multi-impact feedback. The fixed tick resolves player commands, advances existing projectiles, updates enemies, then adjudicates drops and outcomes. Newly launched enemy projectiles move on the following tick.

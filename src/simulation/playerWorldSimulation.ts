@@ -1,3 +1,4 @@
+import { Projectiles } from "../combat/projectiles";
 import {
   mvpRun,
   playerRadius,
@@ -26,6 +27,7 @@ export interface Command {
   sprint: boolean;
   aim?: Point;
   fire?: Point;
+  automaticAim?: Point;
   reload?: boolean;
   shop?: "heal" | "ammo" | "damage" | "next";
 }
@@ -43,6 +45,7 @@ function initial(spawn: Point) {
 export type Player = Readonly<
   ReturnType<typeof initial> & {
     combat: Combat["state"];
+    projectiles: Projectiles["snapshots"];
     enemy: Pursuer["snapshot"];
     enemies: Pursuer["snapshot"][];
     run: {
@@ -62,6 +65,7 @@ export class PlayerWorldSimulation {
   #run: SurvivalEncounter;
   readonly #initialEnemy: Pursuer["snapshot"];
   #combat: Combat;
+  #projectiles: Projectiles;
   #delay = 0;
   #exhausted = false;
   ticks = 0;
@@ -81,16 +85,19 @@ export class PlayerWorldSimulation {
         configuration.waves[0].schedule[0],
         configuration.map,
       ).snapshot;
+    this.#projectiles = new Projectiles(this.configuration.map);
     this.#combat = new Combat(
       this.#run.enemies,
       configuration.weapon,
       configuration.map,
+      this.#projectiles,
     );
   }
   get player(): Player {
     return {
       ...this.#player,
       combat: this.#combat.state,
+      projectiles: this.#projectiles.snapshots,
       enemy: this.#run.enemies[0]?.snapshot ?? { ...this.#initialEnemy },
       enemies: this.#run.enemies.map((e) => e.snapshot),
       run: {
@@ -112,10 +119,12 @@ export class PlayerWorldSimulation {
     this.#player = initial(this.configuration.map.spawn);
     this.#run = new SurvivalEncounter(this.configuration);
 
+    this.#projectiles = new Projectiles(this.configuration.map);
     this.#combat = new Combat(
       this.#run.enemies,
       this.configuration.weapon,
       this.configuration.map,
+      this.#projectiles,
     );
     this.#delay = 0;
     this.#exhausted = false;
@@ -166,7 +175,11 @@ export class PlayerWorldSimulation {
       }
     } else if (this.#delay > 1e-9) this.#delay = Math.max(0, this.#delay - dt);
     else p.stamina = Math.min(config.stamina, p.stamina + config.regen * dt);
-    const aim = cmd?.fire ?? cmd?.aim;
+    const fire =
+      weapon.firing === "auto-hitscan"
+        ? (cmd?.automaticAim ?? cmd?.fire)
+        : cmd?.fire;
+    const aim = fire ?? cmd?.aim;
     const run = this.#run;
     if (run.state === "intermission" && cmd?.shop) {
       run.shopMessage = "Purchase unavailable: check supplies and capacity.";
@@ -190,7 +203,7 @@ export class PlayerWorldSimulation {
       } else if (
         cmd.shop === "ammo" &&
         run.currency >= economy.ammoPrice &&
-        this.#combat.supply(economy.ammoRounds)
+        this.#combat.supply(weapon.resupply?.purchase ?? economy.ammoRounds)
       ) {
         run.currency -= economy.ammoPrice;
         run.shopMessage = "Reserve refilled";
@@ -201,13 +214,17 @@ export class PlayerWorldSimulation {
       this.#combat.state.reserve === 0 &&
       cmd?.reload
     )
-      this.#combat.supply(economy.emergencyRounds);
+      this.#combat.supply(
+        weapon.resupply?.emergency ?? economy.emergencyRounds,
+      );
     this.#combat.step(
       dt,
       p,
-      run.state === "active" ? cmd?.fire : undefined,
+      run.state === "active" ? fire : undefined,
       cmd?.reload,
-      weapon.damage + economy.damageIncrease * run.damageLevel,
+      weapon.damage +
+        (weapon.resupply?.damageIncrease ?? economy.damageIncrease) *
+          run.damageLevel,
     );
     if (aim) {
       const dx = aim.x - p.x,
@@ -219,8 +236,23 @@ export class PlayerWorldSimulation {
       )
         p.facing = Math.atan2(dx, dz);
     }
-    p.health = Math.max(0, p.health - this.#run.advance(p, config.radius, dt));
+    if (run.state === "active") {
+      const target = {
+        x: p.x,
+        z: p.z,
+        id: "player",
+        radius: config.radius,
+        health: p.health,
+      };
+      this.#projectiles.step(dt, run.enemies, target);
+      p.health = target.health;
+    }
+    p.health = Math.max(
+      0,
+      p.health - this.#run.advance(p, config.radius, dt, this.#projectiles),
+    );
     this.#run.finish(p, p.health);
+    if (run.state !== "active") this.#projectiles.clear();
     if (run.state === "victory" || p.health === 0) {
       p.moving = false;
       p.sprinting = false;

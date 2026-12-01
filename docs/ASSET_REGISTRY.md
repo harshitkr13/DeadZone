@@ -16,3 +16,5 @@ Phase 04 original procedural assets, authored by Codex under developer authoriza
 Phase 05 replaces the training beacon with a rust-colored tapered Pursuer, facing plate, amber windup material and flattened elimination pose. Codex authored the procedural geometry, transforms and material choices in src/rendering/developmentScene.ts using scene-owned Three.js primitives. No downloaded assets. Developer review pending.
 
 Phase 06 supply marker — Codex created the mint-green upright marker procedurally in src/rendering/developmentScene.ts from the scene-owned box geometry and one shared material. The six pooled Pursuer instances reuse the original Phase 05 procedural design. No external asset inputs.
+
+Phase 07B procedural assets — Codex authored the Rapid Carbine long barrel, Scattergun wide double-block profile, Pulse Launcher emitter, Rusher wedge, Brute tall block, Spitter flared body, Charger elongated body and ground cue, and elongated energy bolts. Editable geometry and material parameters are in src/rendering/developmentScene.ts. The scene owns and disposes the shared geometries and material pools. No external source assets.

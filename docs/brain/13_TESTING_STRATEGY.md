@@ -13,3 +13,5 @@ Phase 04 verifies combat rules in pure simulation tests and click-time aim in ev
 Phase 05 pairs deterministic navigation, evasion and damage-boundary assertions with browser input, viewport, lifecycle and short frame-time checks. See the [verification record](../phase-reports/05-enemy-ai.md).
 
 The survival suite drives three waves through normal simulation commands, including proximity collection, a paid upgrade and restart. It also checks target ties, blocked spawn retries, pending-spawn transitions, actor clearance and search fairness. Browser verification uses real game controls with controlled timestamps. See the [Phase 06 report](../phase-reports/06-survival-mvp.md).
+
+Use fixed-step tests for automatic fire, spread order, projectile sweeps and hostile ownership, charge direction and collision, and a complete mixed preview. Browser checks cover the fresh-run selector, each weapon and context recovery with active projectiles.

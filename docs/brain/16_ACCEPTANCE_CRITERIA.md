@@ -19,3 +19,5 @@ Phase 04 engineering evidence is recorded in the [combat report](../phase-report
 Phase 05 review covers one collision-safe Pursuer, bounded route search and retry, avoidable contact attacks, hitscan elimination, defeat and restart. The [implementation report](../phase-reports/05-enemy-ai.md) records evidence and remaining limits.
 
 Survival MVP evidence must include a three-wave run with actual purchases and victory, a defeat and clean restart, safe multi-enemy navigation, and documented final-wave measurements. See the [Phase 06 report](../phase-reports/06-survival-mvp.md).
+
+Phase 07B evidence includes the original three-wave MVP, a mixed three-wave preview with five archetypes, four weapons exercised through browser input, and bounded projectiles, navigation and feedback.

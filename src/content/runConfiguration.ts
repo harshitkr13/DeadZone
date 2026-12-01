@@ -20,7 +20,15 @@ export interface MapDefinition {
 export interface WeaponDefinition {
   readonly id: string;
   readonly name: string;
-  readonly firing: "semi-auto-hitscan";
+  readonly firing:
+    "semi-auto-hitscan" | "auto-hitscan" | "spread" | "projectile";
+  readonly spread?: { readonly rays: number; readonly degrees: number };
+  readonly projectileSpeed?: number;
+  readonly resupply?: {
+    readonly purchase: number;
+    readonly emergency: number;
+    readonly damageIncrease: number;
+  };
   readonly damage: number;
   readonly capacity: number;
   readonly reserve: number;
@@ -35,7 +43,13 @@ export interface WeaponDefinition {
 export interface EnemyDefinition {
   readonly id: string;
   readonly name: string;
-  readonly behavior: "pursuit";
+  readonly behavior: "pursuit" | "ranged" | "charge";
+  readonly ranged?: {
+    readonly near: number;
+    readonly far: number;
+    readonly speed: number;
+  };
+  readonly charge?: { readonly speed: number; readonly duration: number };
   readonly health: number;
   readonly speed: number;
   readonly radius: number;
@@ -236,7 +250,23 @@ export class RunConfiguration {
       !weapon ||
       !nonblank(weapon.id) ||
       !nonblank(weapon.name) ||
-      weapon.firing !== "semi-auto-hitscan" ||
+      !["semi-auto-hitscan", "auto-hitscan", "spread", "projectile"].includes(
+        weapon.firing,
+      ) ||
+      (weapon.firing === "spread"
+        ? !weapon.spread ||
+          !integer(weapon.spread.rays, 2, 9) ||
+          !positive(weapon.spread.degrees) ||
+          weapon.spread.degrees >= 180
+        : weapon.spread !== undefined) ||
+      (weapon.firing === "projectile"
+        ? !positive(weapon.projectileSpeed ?? 0)
+        : weapon.projectileSpeed !== undefined) ||
+      (weapon.resupply !== undefined &&
+        (!weapon.resupply ||
+          !integer(weapon.resupply.purchase, 1, weapon.reserveCapacity) ||
+          !integer(weapon.resupply.emergency, 1, weapon.reserveCapacity) ||
+          !integer(weapon.resupply.damageIncrease))) ||
       ![
         weapon.damage,
         weapon.cooldown,
@@ -250,7 +280,13 @@ export class RunConfiguration {
       weapon.cost !== 1
     )
       throw Error("Invalid weapon definition");
-    this.weapon = Object.freeze({ ...weapon });
+    this.weapon = Object.freeze({
+      ...weapon,
+      ...(weapon.spread && { spread: Object.freeze({ ...weapon.spread }) }),
+      ...(weapon.resupply && {
+        resupply: Object.freeze({ ...weapon.resupply }),
+      }),
+    });
     if (
       !difficulty ||
       !nonblank(difficulty.id) ||
@@ -272,8 +308,13 @@ export class RunConfiguration {
         economy.damageLevels,
         economy.emergencyRounds,
       ].every((n) => integer(n)) ||
-      economy.emergencyRounds > weapon.reserveCapacity ||
-      !positive(weapon.damage + economy.damageIncrease * economy.damageLevels)
+      (weapon.resupply?.emergency ?? economy.emergencyRounds) >
+        weapon.reserveCapacity ||
+      !positive(
+        weapon.damage +
+          (weapon.resupply?.damageIncrease ?? economy.damageIncrease) *
+            economy.damageLevels,
+      )
     )
       throw Error("Invalid economy definition");
     this.economy = Object.freeze({ ...economy });
@@ -287,7 +328,19 @@ export class RunConfiguration {
         !nonblank(enemy.id) ||
         !nonblank(enemy.name) ||
         profiles.has(enemy.id) ||
-        enemy.behavior !== "pursuit" ||
+        !["pursuit", "ranged", "charge"].includes(enemy.behavior) ||
+        (enemy.behavior === "ranged"
+          ? !enemy.ranged ||
+            ![enemy.ranged.near, enemy.ranged.far, enemy.ranged.speed].every(
+              positive,
+            ) ||
+            enemy.ranged.near >= enemy.ranged.far ||
+            enemy.ranged.far > enemy.reach
+          : enemy.ranged !== undefined) ||
+        (enemy.behavior === "charge"
+          ? !enemy.charge ||
+            ![enemy.charge.speed, enemy.charge.duration].every(positive)
+          : enemy.charge !== undefined) ||
         ![
           enemy.health,
           enemy.speed,
@@ -323,7 +376,11 @@ export class RunConfiguration {
       profiles.set(
         enemy.id,
         Object.freeze({
-          definition: Object.freeze({ ...enemy }),
+          definition: Object.freeze({
+            ...enemy,
+            ...(enemy.ranged && { ranged: Object.freeze({ ...enemy.ranged }) }),
+            ...(enemy.charge && { charge: Object.freeze({ ...enemy.charge }) }),
+          }),
           grid,
           damage,
         }),
