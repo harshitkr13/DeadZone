@@ -9,3 +9,5 @@ Test repeated purchases, insufficient funds, restart, save/load round trips, inv
 The survival MVP awards five supplies per collected Pursuer drop. Collection radius is 1.25 world units. In intermission, two supplies buy up to 24 reserve rounds (cap 120), three restore up to 40 health (cap 100), and five buy +10 shot damage (two levels). Movement, collection and reloading continue. Only an explicit next-wave command starts combat. Restart clears all run-local progress.
 
 The preview offers four weapons on fresh-run initialization. Refill quantities, emergency rounds and per-level damage bonuses follow the selected weapon. A Scattergun upgrade adds 2 per ray. Prices and the two-level cap follow the MVP economy.
+
+Phase 07D keeps progression for the page session. Salvage Yard unlocks Pumping Station and Scattergun. Pumping Station unlocks Freight Depot and Pulse Launcher. All three clears complete the campaign. The highest cleared difficulty and fastest result at that difficulty are tracked per map. Preview runs and defeats grant no unlocks. See the [Phase 07D report](../phase-reports/07d-campaign-and-difficulty.md).

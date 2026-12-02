@@ -61,7 +61,39 @@ export type Player = Readonly<
     };
   }
 >;
+export interface RunOutcome {
+  readonly outcome: "victory" | "defeat";
+  readonly completedWaves: number;
+  readonly eliminations: number;
+  readonly ticks: number;
+}
+
+const pendingOutcomes = new WeakMap<RunOutcome, RunConfiguration>();
+
+export function claimRunOutcome(
+  outcome: RunOutcome,
+  configuration: RunConfiguration,
+) {
+  return (
+    pendingOutcomes.get(outcome) === configuration &&
+    pendingOutcomes.delete(outcome)
+  );
+}
+
 export class PlayerWorldSimulation {
+  #outcome?: RunOutcome;
+  takeOutcome(): RunOutcome | undefined {
+    const { state, wave, eliminated } = this.#run;
+    if (this.#outcome || (state !== "victory" && state !== "defeat")) return;
+    this.#outcome = Object.freeze({
+      outcome: state,
+      completedWaves: state === "victory" ? wave : wave - 1,
+      eliminations: eliminated,
+      ticks: this.ticks,
+    });
+    pendingOutcomes.set(this.#outcome, this.configuration);
+    return this.#outcome;
+  }
   #player: ReturnType<typeof initial>;
   #run: SurvivalEncounter;
   readonly #initialEnemy: Pursuer["snapshot"];
@@ -118,6 +150,8 @@ export class PlayerWorldSimulation {
     return this.ticks * this.stepSeconds;
   }
   reset() {
+    if (this.#outcome) pendingOutcomes.delete(this.#outcome);
+    this.#outcome = undefined;
     this.#player = initial(this.configuration.map.spawn);
     this.#run = new SurvivalEncounter(this.configuration);
 

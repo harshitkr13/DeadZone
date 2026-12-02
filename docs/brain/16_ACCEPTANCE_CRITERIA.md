@@ -23,3 +23,5 @@ Survival MVP evidence must include a three-wave run with actual purchases and vi
 Phase 07B evidence includes the original three-wave MVP, a mixed three-wave preview with five archetypes, four weapons exercised through browser input, and bounded projectiles, navigation and feedback.
 
 Phase 07C review evidence covers both playable boss previews through victory, every weapon against both boss colliders, warning timing, WebGL recovery and map-specific clearance. See the [Phase 07C report](../phase-reports/07c-maps-and-boss-encounters.md).
+
+Phase 07D evidence covers three sequential map clears, session unlocks, three effective difficulties, preview isolation, and reset of the current encounter without loss of session progression. See the [Phase 07D report](../phase-reports/07d-campaign-and-difficulty.md).

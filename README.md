@@ -35,3 +35,5 @@ See the [Phase 02 report](docs/phase-reports/02-core-game-engine.md) for timing,
 Choose **Original MVP** for the Pursuer-only run. Use **Fresh run** to select one of four weapons for the mixed-enemy preview, then choose **Start fresh run**. Hold primary fire for the Rapid Carbine. The other weapons fire on a press. Restart keeps the active run and weapon selection. [Phase 07B report](docs/phase-reports/07b-weapons-and-enemy-expansion.md)
 
 Choose **Pumping Station** or **Freight Depot** and a weapon under **Fresh run** to play a three-wave boss preview. Restart keeps your selection. The original Salvage Yard MVP remains the default. [Maps, boss mechanics and verification](docs/phase-reports/07c-maps-and-boss-encounters.md).
+
+Choose **Campaign** under **Mode** to play ten-wave versions of all three maps. Start with Salvage Yard, a Starter Pistol or Rapid Carbine, and Easy, Normal or Hard. Map clears unlock the next map and weapon for the current page session. Reloading resets progress. See the [Phase 07D report](docs/phase-reports/07d-campaign-and-difficulty.md).

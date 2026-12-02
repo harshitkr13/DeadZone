@@ -56,7 +56,7 @@ export const previewWeapons = [
   },
 ] as const satisfies readonly WeaponDefinition[];
 
-const previewEnemies = [
+export const previewEnemies = [
   pursuer,
   {
     ...pursuer,
@@ -144,7 +144,7 @@ export function previewRun(weapon: WeaponDefinition) {
   });
 }
 
-const warden: EnemyDefinition = {
+export const warden: EnemyDefinition = {
   ...pursuer,
   id: "warden",
   name: "The Warden",
@@ -166,7 +166,7 @@ const warden: EnemyDefinition = {
     contactWindup: 0.8,
   },
 };
-const overlord: EnemyDefinition = {
+export const overlord: EnemyDefinition = {
   ...pursuer,
   id: "overlord",
   name: "The Overlord",

@@ -11,6 +11,7 @@ export function createDiagnostics(
     restart(): void;
   },
   configuration: RunConfiguration = mvpRun,
+  campaign = false,
 ) {
   const { map, weapon, economy, waves } = configuration;
   const firingLabel = {
@@ -21,8 +22,14 @@ export function createDiagnostics(
   }[weapon.firing];
   const mapLabel = document.createElement("p");
   mapLabel.className = "development-label";
+  const difficulty = configuration.difficulty.id;
   mapLabel.textContent =
-    map.name + (configuration === mvpRun ? "" : " · Content preview");
+    map.name +
+    (campaign
+      ? " / Campaign / " + difficulty[0].toUpperCase() + difficulty.slice(1)
+      : configuration === mvpRun
+        ? " / Original MVP"
+        : " / Development preview");
   const panel = document.createElement("section");
   panel.className = "development-diagnostics";
   panel.setAttribute("aria-label", "Development diagnostics");

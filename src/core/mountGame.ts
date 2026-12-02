@@ -1,3 +1,4 @@
+import type { RunOutcome } from "../simulation/playerWorldSimulation";
 import { mvpRun, RunConfiguration } from "../content/runConfiguration";
 import { createInputManager } from "../input/inputManager";
 import { createDevelopmentScene } from "../rendering/developmentScene";
@@ -10,6 +11,7 @@ type DebugWindow = Window & { render_game_to_text?: () => string };
 export function mountGame(
   host: HTMLElement,
   configuration: RunConfiguration = mvpRun,
+  onOutcome?: (result: RunOutcome) => void,
 ) {
   if (!(configuration instanceof RunConfiguration))
     throw new TypeError("Expected a validated run configuration");
@@ -27,6 +29,7 @@ export function mountGame(
   const queuedShop: ("ammo" | "heal" | "damage" | "next")[] = [];
   const game: GameRuntime = new GameRuntime(
     {
+      outcome: onOutcome,
       scheduler: {
         request: (callback) => window.requestAnimationFrame(callback),
         cancel: (id) => window.cancelAnimationFrame(id),
@@ -135,6 +138,7 @@ export function mountGame(
         restart: () => game.restart(),
       },
       configuration,
+      !!onOutcome,
     );
     scene = createDevelopmentScene(
       host,

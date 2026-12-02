@@ -3,6 +3,7 @@ import { FixedStepClock } from "./fixedStepClock";
 import {
   type Command,
   type Player,
+  type RunOutcome,
   PlayerWorldSimulation,
 } from "../simulation/playerWorldSimulation";
 
@@ -18,6 +19,7 @@ interface RuntimePorts {
   scheduler: FrameScheduler;
   draw(player: Player, elapsed: number, reset: boolean): void;
   command?(): Command;
+  outcome?(result: RunOutcome): void;
   publish(game: GameRuntime): void;
   clearInput(): void;
   endInputStep(): void;
@@ -218,6 +220,11 @@ export class GameRuntime {
       for (let i = 0; i < updates; i++) {
         this.#simulation.step(this.ports.command?.());
         this.ports.endInputStep();
+        if (generation !== this.#generation) return;
+        if (this.ports.outcome) {
+          const outcome = this.#simulation.takeOutcome();
+          if (outcome) this.ports.outcome(outcome);
+        }
         if (generation !== this.#generation) return;
       }
       this.ports.draw(
