@@ -9,6 +9,7 @@ import {
   OrthographicCamera,
   CylinderGeometry,
   Group,
+  RingGeometry,
   Raycaster,
   Plane,
   Vector2,
@@ -33,6 +34,19 @@ export function createDevelopmentScene(
   configuration: RunConfiguration = mvpRun,
 ) {
   const map = configuration.map;
+  const previewScale = configuration.waves.some((w) => w.warningTicks)
+    ? 1.5
+    : 1;
+  function viewBounds(width: number, height: number) {
+    const bounds = cameraBounds(width, height);
+    if (!bounds) return null;
+    return {
+      left: bounds.left * previewScale,
+      right: bounds.right * previewScale,
+      top: bounds.top * previewScale,
+      bottom: bounds.bottom * previewScale,
+    };
+  }
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-label", map.name + " arena and player");
   canvas.setAttribute("role", "img");
@@ -58,6 +72,9 @@ export function createDevelopmentScene(
     { geometry: BoxGeometry | CylinderGeometry; color: number; height: number }
   >();
   const chargeCues = new Map<Mesh, Mesh>();
+  let spawnMarker: Mesh | undefined;
+  let radialCue: Group | undefined;
+  let shockMarker: Mesh | undefined;
   let muzzle: Mesh;
   const actor = new Group();
   const ray = new Raycaster(),
@@ -88,7 +105,7 @@ export function createDevelopmentScene(
   ) {
     if (!pointer.inside || lost || disposed) return;
     const { width, height } = canvas.getBoundingClientRect();
-    const region = cameraBounds(width, height);
+    const region = viewBounds(width, height);
     if (!region) return;
     const horizontal =
       ((2 * pointer.x) / width - 1) * region.right * Math.SQRT1_2;
@@ -140,7 +157,7 @@ export function createDevelopmentScene(
     const ratio = pixelRatio(window.devicePixelRatio);
     if (needsResize || ratio !== lastRatio) {
       const { clientWidth: width, clientHeight: height } = host;
-      const bounds = cameraBounds(width, height);
+      const bounds = viewBounds(width, height);
       if (!bounds) return;
       if (width !== lastWidth || height !== lastHeight || ratio !== lastRatio) {
         Object.assign(camera, bounds);
@@ -159,6 +176,13 @@ export function createDevelopmentScene(
         slots.delete(id);
       }
     }
+    if (spawnMarker) {
+      const warning = player.run.warning;
+      spawnMarker.visible = !!warning;
+      if (warning) spawnMarker.position.set(warning.x, 0.035, warning.z);
+    }
+    if (shockMarker) shockMarker.visible = false;
+    if (radialCue) radialCue.visible = false;
     player.enemies.forEach((enemy) => {
       let body = slots.get(enemy.id);
       if (!body) {
@@ -172,11 +196,27 @@ export function createDevelopmentScene(
       const cue = chargeCues.get(body);
       if (cue)
         cue.visible =
-          enemy.archetype === "charger" &&
+          (enemy.archetype === "charger" ||
+            enemy.attack === "charge" ||
+            enemy.attack === "aimed") &&
           (enemy.mode === "windup" || enemy.mode === "dash");
       body.visible = true;
       body.scale.x = body.scale.z = enemy.radius / pursuer.radius;
       body.scale.y = (enemy.health > 0 ? 1 : 0.14) * shape.height;
+      if (enemy.attack && enemy.mode === "recovery") body.scale.y *= 0.68;
+      if (
+        shockMarker &&
+        enemy.mode === "windup" &&
+        enemy.attack === "shockwave"
+      ) {
+        shockMarker.visible = true;
+        shockMarker.position.set(enemy.x, 0.045, enemy.z);
+      }
+      if (radialCue && enemy.mode === "windup" && enemy.attack === "radial") {
+        radialCue.visible = true;
+        radialCue.position.set(enemy.x, 0.05, enemy.z);
+        radialCue.rotation.y = enemy.facing;
+      }
       body.position.set(enemy.x, body.scale.y * 0.55, enemy.z);
       body.rotation.y = enemy.facing;
       (body.material as MeshStandardMaterial).emissive.setHex(
@@ -305,6 +345,17 @@ export function createDevelopmentScene(
       parent.add(mesh);
       return mesh;
     }
+    function ring(radius: number) {
+      const geometry = new RingGeometry(radius - 0.12, radius, 40);
+      resources.push(geometry);
+      const mesh = new Mesh(geometry, material(0xffbf46));
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.visible = false;
+      scene.add(mesh);
+      return mesh;
+    }
+    if (configuration.waves.some((w) => w.warningTicks))
+      spawnMarker = ring(1.15);
     const size = map.half * 2;
     block(0, -0.15, 0, size, 0.3, size, pavement);
     for (const side of [-1, 1]) {
@@ -328,6 +379,21 @@ export function createDevelopmentScene(
         s.depth,
         s.kind === "crate" ? timber : s.kind === "wall" ? concrete : steel,
       );
+      if (map.id === "pumping-station" && s.id.endsWith("tank")) {
+        const geometry = new CylinderGeometry(
+          s.width * 0.46,
+          s.width * 0.46,
+          0.7,
+          16,
+        );
+        resources.push(geometry);
+        const cap = new Mesh(geometry, steel);
+        cap.position.set(s.x, s.height + 0.35, s.z);
+        scene.add(cap);
+      }
+      if (map.id === "freight-depot" && s.kind === "wall")
+        for (let z = -s.depth / 2 + 0.4; z < s.depth / 2; z += 0.9)
+          block(s.x, s.height + 0.035, s.z + z, s.width, 0.07, 0.09, steel);
       for (const side of [-1, 1])
         block(
           s.x + side * s.width * 0.32,
@@ -393,9 +459,42 @@ export function createDevelopmentScene(
       1.12,
     );
     addShape("charger", () => new BoxGeometry(0.48, 1.1, 0.72), 0xd34893, 0.92);
-    const cueMaterial = silhouettes.has("charger")
-      ? material(0xffa829)
-      : undefined;
+    addShape("warden", () => new BoxGeometry(0.8, 1.1, 0.65), 0xc99841, 1.75);
+    addShape(
+      "overlord",
+      () => new CylinderGeometry(0.46, 0.16, 1.1, 5),
+      0x55ace0,
+      1.85,
+    );
+    const shock = profiles.find((p) => p.definition.shockwave)?.definition
+      .shockwave;
+    if (silhouettes.has("overlord")) {
+      radialCue = new Group();
+      const warningMaterial = material(0xffbf46);
+      for (let i = 0; i < 8; i++) {
+        const angle = (i * Math.PI) / 4;
+        const spoke = block(
+          1.7 * Math.sin(angle),
+          0,
+          1.7 * Math.cos(angle),
+          0.12,
+          0.04,
+          1.4,
+          warningMaterial,
+          radialCue,
+        );
+        spoke.rotation.y = angle;
+      }
+      radialCue.visible = false;
+      scene.add(radialCue);
+    }
+    if (shock) shockMarker = ring(shock.radius);
+    const cueMaterial =
+      silhouettes.has("charger") ||
+      silhouettes.has("warden") ||
+      silhouettes.has("overlord")
+        ? material(0xffa829)
+        : undefined;
     for (let i = 0; i < configuration.enemyCapacity; i++) {
       const enemyBody = new Mesh(drum, material(0xf06c53));
       block(0, 0.24, 0.23, 0.32, 0.09, 0.23, stripe, enemyBody);

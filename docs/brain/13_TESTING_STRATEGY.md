@@ -15,3 +15,5 @@ Phase 05 pairs deterministic navigation, evasion and damage-boundary assertions 
 The survival suite drives three waves through normal simulation commands, including proximity collection, a paid upgrade and restart. It also checks target ties, blocked spawn retries, pending-spawn transitions, actor clearance and search fairness. Browser verification uses real game controls with controlled timestamps. See the [Phase 06 report](../phase-reports/06-survival-mvp.md).
 
 Use fixed-step tests for automatic fire, spread order, projectile sweeps and hostile ownership, charge direction and collision, and a complete mixed preview. Browser checks cover the fresh-run selector, each weapon and context recovery with active projectiles.
+
+Boss acceptance includes flood fills at every content radius, command-driven preview victories, mixed-owner pool saturation, both desktop browsers and matching resource measurements across map changes. See the [Phase 07C report](../phase-reports/07c-maps-and-boss-encounters.md).

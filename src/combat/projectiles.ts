@@ -30,11 +30,21 @@ export class Projectiles {
     direction: Pick<Projectile, "dx" | "dz">,
     values: Omit<Projectile, "id" | "x" | "z" | "dx" | "dz">,
   ) {
-    const length = Math.hypot(direction.dx, direction.dz);
+    return this.launchPattern(origin, [direction], values);
+  }
+
+  launchPattern(
+    origin: Point,
+    directions: readonly Pick<Projectile, "dx" | "dz">[],
+    values: Omit<Projectile, "id" | "x" | "z" | "dx" | "dz">,
+  ) {
     if (
-      this.#active.length >= projectileCapacity ||
-      !Number.isFinite(length) ||
-      length <= 0 ||
+      !directions.length ||
+      this.#active.length + directions.length > projectileCapacity ||
+      !directions.every(({ dx, dz }) => {
+        const length = Math.hypot(dx, dz);
+        return Number.isFinite(length) && length > 0;
+      }) ||
       ![values.speed, values.remaining, values.damage].every(
         (v) => Number.isFinite(v) && v > 0,
       ) ||
@@ -43,14 +53,17 @@ export class Projectiles {
       )
     )
       return false;
-    this.#active.push({
-      x: origin.x,
-      z: origin.z,
-      dx: direction.dx / length,
-      dz: direction.dz / length,
-      ...values,
-      id: ++this.#serial,
-    });
+    for (const direction of directions) {
+      const length = Math.hypot(direction.dx, direction.dz);
+      this.#active.push({
+        x: origin.x,
+        z: origin.z,
+        dx: direction.dx / length,
+        dz: direction.dz / length,
+        ...values,
+        id: ++this.#serial,
+      });
+    }
     return true;
   }
 

@@ -11,3 +11,5 @@ The implemented Pursuer starts at (7.25, 1.25). A static 0.5-unit grid supports 
 Multiple Pursuers share the static grid. A rotating starting index grants at most one live actor a search opportunity per tick. Dead actors receive no slot. Each live actor retains its own 15-chase-tick cooldown. A blocked actor can try two short lateral steps, each checked against static geometry, grid clearance, the player and neighboring live actors.
 
 Phase 07B adds Rusher and Brute contact profiles, Spitter ranged positioning and energy bolts, and Charger locked windup and dash. Shared radius-compatible A* retains one aggregate search opportunity per fixed tick. The dash stops on contact or an obstructed step.
+
+Warden switches between contact, committed charge and radial shockwave. Overlord repositions at ranged distances and alternates a spread with an eight-way burst. Both share the aggregate navigation budget. See the [Phase 07C report](../phase-reports/07c-maps-and-boss-encounters.md).

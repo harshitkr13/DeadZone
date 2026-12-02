@@ -46,7 +46,9 @@ export function createDiagnostics(
     label.className = "vitals";
     label.append(name, bar, value);
     panel.append(label);
-    return (current: number, maximum = max, title = name) => {
+    return (current: number, maximum = max, title: string | null = name) => {
+      label.style.display = title === null ? "none" : "";
+      if (title === null) return;
       label.firstChild!.textContent = title;
       bar.max = maximum;
       bar.value = current;
@@ -100,7 +102,7 @@ export function createDiagnostics(
     if (id !== "next") offers.push({ id, label, button });
   }
   shop.hidden = true;
-  let previousTarget = "",
+  let previousTarget: string | undefined,
     lastMagazine = -1,
     lastReserve = -1,
     lastReload = -1;
@@ -130,6 +132,11 @@ export function createDiagnostics(
         if (button.textContent !== text) button.textContent = text;
       }
     }
+    const boss = player.enemies.find(
+      (e) =>
+        e.health > 0 &&
+        (e.archetype === "warden" || e.archetype === "overlord"),
+    );
     const status =
       "Wave " +
       player.run.wave +
@@ -159,6 +166,14 @@ export function createDiagnostics(
                 ? "R Emergency supply +" +
                   (weapon.resupply?.emergency ?? economy.emergencyRounds)
                 : "") +
+      (player.run.warning ? " / Entry warning" : "") +
+      (boss && player.run.state === "active"
+        ? " / " +
+          boss.name +
+          " " +
+          boss.mode +
+          (boss.mode === "windup" ? " " + boss.attack : "")
+        : "") +
       (player.health === 0
         ? "Defeated · " + player.run.eliminated + " eliminated · Restart"
         : "");
@@ -166,10 +181,13 @@ export function createDiagnostics(
       health(player.health);
       lastPlayerHealth = player.health;
     }
-    const enemy = player.enemies.find((e) => e.health > 0) ?? player.enemies[0];
+    const enemy =
+      player.run.state === "active"
+        ? (boss ?? player.enemies.find((e) => e.health > 0))
+        : undefined;
     const targetKey = enemy ? enemy.id + ":" + enemy.health : "";
     if (previousTarget !== targetKey) {
-      targetMeter(enemy?.health ?? 0, enemy?.maxHealth, enemy?.name);
+      targetMeter(enemy?.health ?? 0, enemy?.maxHealth, enemy?.name ?? null);
       previousTarget = targetKey;
     }
     const reloadTenths = Math.ceil(c.reload * 10);

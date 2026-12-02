@@ -7,3 +7,5 @@ The player trades stamina for space and ammunition for damage. Supply enough res
 Difficulty presets should change documented parameters such as spawn budget and damage. Keep controls and core rules consistent across presets. Endless mode reuses wave rules with ongoing escalation and a best-wave record.
 
 The optional Phase 07B preview uses Salvage Yard, three mixed waves and a fresh-run weapon choice. The original Pursuer-only MVP remains the default.
+
+Two optional three-wave previews introduce Pumping Station with the Warden and Freight Depot with the Overlord. Both retain all four weapon choices. See the [Phase 07C report](../phase-reports/07c-maps-and-boss-encounters.md).

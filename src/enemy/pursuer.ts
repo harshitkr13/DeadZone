@@ -28,6 +28,7 @@ export class Pursuer {
   health: number;
   facing = 0;
   mode: "chase" | "windup" | "recovery" | "dash" | "dead" = "chase";
+  attack: "contact" | "charge" | "shockwave" | "aimed" | "radial" | undefined;
   timer = 0;
   searches = 0;
   expanded = 0;
@@ -47,6 +48,7 @@ export class Pursuer {
       radius: this.radius,
       facing: this.facing,
       mode: this.mode,
+      attack: this.attack,
       timer: this.timer,
       searches: this.searches,
       expanded: this.expanded,
@@ -130,13 +132,48 @@ export class Pursuer {
       this.timer = Math.max(0, this.timer - dt);
       if (this.timer > 1e-9) return 0;
       if (this.mode === "windup") {
-        if (tuning.charge) {
+        if (tuning.charge && (!tuning.shockwave || this.attack === "charge")) {
           this.mode = "dash";
           this.timer = tuning.charge.duration;
           return 0;
         }
         this.mode = "recovery";
         this.timer = tuning.recovery;
+        if (tuning.shockwave) {
+          const shock = this.attack === "shockwave";
+          const radius = shock
+            ? tuning.shockwave.radius
+            : tuning.shockwave.contactReach;
+          const amount = shock
+            ? tuning.shockwave.damage
+            : tuning.shockwave.contactDamage;
+          return reachable && dist <= radius
+            ? amount * (damage / tuning.damage)
+            : 0;
+        }
+        if (tuning.burst && tuning.ranged) {
+          const radial = this.attack === "radial";
+          const offsets = radial
+            ? Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4)
+            : [-0.15, 0, 0.15];
+          projectiles?.launchPattern(
+            this,
+            offsets.map((angle) => ({
+              dx: Math.sin(this.facing + angle),
+              dz: Math.cos(this.facing + angle),
+            })),
+            {
+              source: this.id,
+              owner: "enemy",
+              speed: tuning.ranged.speed,
+              remaining: tuning.burst.range,
+              damage: radial
+                ? tuning.burst.damage * (damage / tuning.damage)
+                : damage,
+            },
+          );
+          return 0;
+        }
         if (tuning.ranged) {
           if (reachable && dist > 1e-9)
             projectiles?.launch(
@@ -174,6 +211,26 @@ export class Pursuer {
       this.facing = Math.atan2(dx, dz);
       this.mode = "windup";
       this.timer = tuning.windup;
+      if (tuning.shockwave) {
+        if (
+          dist <= tuning.shockwave.contactReach &&
+          this.attack !== "contact"
+        ) {
+          this.attack = "contact";
+          this.timer = tuning.shockwave.contactWindup;
+        } else if (
+          dist <= tuning.shockwave.radius &&
+          this.attack !== "shockwave"
+        ) {
+          this.attack = "shockwave";
+          this.timer = tuning.shockwave.windup;
+        } else {
+          this.attack = "charge";
+        }
+      } else if (tuning.burst) {
+        this.attack = this.attack === "aimed" ? "radial" : "aimed";
+        if (this.attack === "radial") this.timer = tuning.burst.windup;
+      }
       return 0;
     }
     this.#refresh = Math.max(0, this.#refresh - dt);

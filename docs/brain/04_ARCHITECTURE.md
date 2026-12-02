@@ -27,3 +27,5 @@ SurvivalEncounter owns the wave, stable enemy IDs, spawn countdown, scheduling c
 Phase 07A constructs one validated RunConfiguration before mounting the game. The simulation, combat, navigation, renderer and HUD receive the same selected layout and definitions. Restart replaces mutable run state and retains the configuration, navigation grids and scene pools. See the [Phase 07A report](../phase-reports/07a-configurable-gameplay-architecture.md).
 
 Phase 07B adds bounded, simulation-owned projectiles and multi-impact feedback. The fixed tick resolves player commands, advances existing projectiles, updates enemies, then adjudicates drops and outcomes. Newly launched enemy projectiles move on the following tick.
+
+Each industrial preview resolves a separate run configuration. The encounter owns entry warnings, the enemy owns attack selection and timers, and the existing projectile pool atomically reserves complete patterns. See the [Phase 07C report](../phase-reports/07c-maps-and-boss-encounters.md).

@@ -33,3 +33,5 @@ Use the diagnostic panel to pause, resume or restart. Escape toggles pause outsi
 See the [Phase 02 report](docs/phase-reports/02-core-game-engine.md) for timing, input and verification. The [Phase 01 report](docs/phase-reports/01-technical-foundation.md) records the rendering baseline.
 
 Choose **Original MVP** for the Pursuer-only run. Use **Fresh run** to select one of four weapons for the mixed-enemy preview, then choose **Start fresh run**. Hold primary fire for the Rapid Carbine. The other weapons fire on a press. Restart keeps the active run and weapon selection. [Phase 07B report](docs/phase-reports/07b-weapons-and-enemy-expansion.md)
+
+Choose **Pumping Station** or **Freight Depot** and a weapon under **Fresh run** to play a three-wave boss preview. Restart keeps your selection. The original Salvage Yard MVP remains the default. [Maps, boss mechanics and verification](docs/phase-reports/07c-maps-and-boss-encounters.md).

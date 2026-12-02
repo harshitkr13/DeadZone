@@ -1,3 +1,4 @@
+import { pumpingStation, freightDepot } from "../world/industrialMaps";
 import {
   mvpDefinition,
   RunConfiguration,
@@ -139,6 +140,69 @@ export function previewRun(weapon: WeaponDefinition) {
     waves: mvpDefinition.waves.map((wave, i) => ({
       ...wave,
       groups: groups[i].map(([enemyId, count]) => ({ enemyId, count })),
+    })),
+  });
+}
+
+const warden: EnemyDefinition = {
+  ...pursuer,
+  id: "warden",
+  name: "The Warden",
+  behavior: "charge",
+  health: 800,
+  radius: 0.9,
+  speed: 1.8,
+  damage: 30,
+  reach: 4.6,
+  windup: 1,
+  recovery: 1.5,
+  charge: { speed: 6.5, duration: 0.65 },
+  shockwave: {
+    radius: 3,
+    damage: 20,
+    windup: 1.1,
+    contactReach: 1.8,
+    contactDamage: 25,
+    contactWindup: 0.8,
+  },
+};
+const overlord: EnemyDefinition = {
+  ...pursuer,
+  id: "overlord",
+  name: "The Overlord",
+  behavior: "ranged",
+  health: 1000,
+  radius: 0.8,
+  speed: 2,
+  damage: 18,
+  reach: 16,
+  windup: 0.8,
+  recovery: 1.4,
+  ranged: { near: 7, far: 11, speed: 7 },
+  burst: { damage: 12, range: 18, windup: 1.2 },
+};
+export function bossPreview(
+  site: "pumping-station" | "freight-depot",
+  weapon: WeaponDefinition,
+) {
+  const station = site === "pumping-station";
+  const boss = station ? warden : overlord;
+  const schedule = [
+    ["pursuer", station ? "rusher" : "spitter"],
+    [station ? "pursuer" : "rusher", "brute", "spitter", "charger"],
+    [boss.id],
+  ];
+  return new RunConfiguration({
+    ...mvpDefinition,
+    map: station ? pumpingStation : freightDepot,
+    weapon,
+    enemies: [...previewEnemies, boss],
+    waves: mvpDefinition.waves.map((wave, index) => ({
+      ...wave,
+      firstSpawnTicks: 90,
+      maxAlive: schedule[index].length,
+      warningTicks: 60,
+      groups: schedule[index].map((enemyId) => ({ enemyId, count: 1 })),
     })),
   });
 }

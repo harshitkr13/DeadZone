@@ -51,6 +51,7 @@ export type Player = Readonly<
     run: {
       state: SurvivalEncounter["state"];
       wave: number;
+      warning?: Point;
       pending: number;
       currency: number;
       shopMessage: string;
@@ -103,6 +104,7 @@ export class PlayerWorldSimulation {
       run: {
         state: this.#run.state,
         wave: this.#run.wave,
+        warning: this.#run.warning && { ...this.#run.warning },
         pending: this.#run.pending,
         currency: this.#run.currency,
         shopMessage: this.#run.shopMessage,

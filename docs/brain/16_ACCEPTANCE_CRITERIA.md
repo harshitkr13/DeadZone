@@ -21,3 +21,5 @@ Phase 05 review covers one collision-safe Pursuer, bounded route search and retr
 Survival MVP evidence must include a three-wave run with actual purchases and victory, a defeat and clean restart, safe multi-enemy navigation, and documented final-wave measurements. See the [Phase 06 report](../phase-reports/06-survival-mvp.md).
 
 Phase 07B evidence includes the original three-wave MVP, a mixed three-wave preview with five archetypes, four weapons exercised through browser input, and bounded projectiles, navigation and feedback.
+
+Phase 07C review evidence covers both playable boss previews through victory, every weapon against both boss colliders, warning timing, WebGL recovery and map-specific clearance. See the [Phase 07C report](../phase-reports/07c-maps-and-boss-encounters.md).

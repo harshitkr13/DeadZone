@@ -1,5 +1,9 @@
 import "./styles/main.css";
-import { previewRun, previewWeapons } from "./content/contentPreview";
+import {
+  bossPreview,
+  previewRun,
+  previewWeapons,
+} from "./content/contentPreview";
 import { mvpRun } from "./content/runConfiguration";
 import { mountGame } from "./core/mountGame";
 
@@ -13,7 +17,11 @@ label.textContent = "Fresh run ";
 const select = document.createElement("select");
 for (const [value, name] of [
   ["mvp", "Original MVP"],
-  ...previewWeapons.map((w) => [w.id, "Preview · " + w.name]),
+  ...previewWeapons.flatMap((w) => [
+    [w.id, "Salvage Yard / " + w.name],
+    ["pumping-station/" + w.id, "Pumping Station / " + w.name],
+    ["freight-depot/" + w.id, "Freight Depot / " + w.name],
+  ]),
 ]) {
   const option = document.createElement("option");
   option.value = value;
@@ -31,8 +39,14 @@ controls.addEventListener(
   "submit",
   (event) => {
     event.preventDefault();
-    const choice = previewWeapons.find((w) => w.id === select.value);
-    const config = choice ? previewRun(choice) : mvpRun;
+    if (select.selectedIndex < 0) return;
+    const [site, weapon] = select.value.split("/");
+    const choice = previewWeapons.find((w) => w.id === (weapon ?? site));
+    const config = !choice
+      ? mvpRun
+      : site === "pumping-station" || site === "freight-depot"
+        ? bossPreview(site, choice)
+        : previewRun(choice);
     current = mountGame(host, config);
     button.blur();
   },

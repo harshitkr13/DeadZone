@@ -16,6 +16,7 @@ export class SurvivalEncounter {
   #serial = 0;
   #spawnTicks: number;
   #turn = 0;
+  warning: Point | undefined;
 
   constructor(readonly config: RunConfiguration = mvpRun) {
     const first = config.waves[0];
@@ -52,7 +53,7 @@ export class SurvivalEncounter {
     if (this.pending && this.#spawnTicks > 0) this.#spawnTicks--;
     if (
       this.pending &&
-      this.#spawnTicks === 0 &&
+      this.#spawnTicks <= (this.definition.warningTicks ?? 0) &&
       this.enemies.filter((e) => e.health > 0).length < this.definition.maxAlive
     ) {
       const spawnPoints = this.config.map.enemySpawns;
@@ -61,25 +62,38 @@ export class SurvivalEncounter {
           this.definition.schedule.length - this.pending
         ];
       const enemyRadius = profile.definition.radius;
-      const point = Array.from(
-        { length: spawnPoints.length },
-        (_, offset) =>
-          spawnPoints[(this.#serial + offset) % spawnPoints.length],
-      ).find(
-        (p) =>
-          Math.hypot(p.x - player.x, p.z - player.z) >=
-            Math.max(5, radius + enemyRadius) &&
-          this.enemies.every(
-            (e) =>
-              !e.health ||
-              Math.hypot(e.x - p.x, e.z - p.z) >= e.radius + enemyRadius,
-          ),
-      );
-      if (point) {
-        this.enemies.push(this.makeEnemy(point));
-        this.pending--;
+      const isSafe = (p: Point) =>
+        Math.hypot(p.x - player.x, p.z - player.z) >=
+          Math.max(5, radius + enemyRadius) &&
+        this.enemies.every(
+          (e) =>
+            !e.health ||
+            Math.hypot(e.x - p.x, e.z - p.z) >= e.radius + enemyRadius,
+        );
+      let point = this.warning;
+      if (!point || !isSafe(point)) {
+        point = undefined;
+        for (let offset = 0; offset < spawnPoints.length; offset++) {
+          const candidate =
+            spawnPoints[(this.#serial + offset) % spawnPoints.length];
+          if (isSafe(candidate)) {
+            point = candidate;
+            break;
+          }
+        }
       }
-      this.#spawnTicks = point ? this.definition.intervalTicks : 15;
+      if (this.definition.warningTicks && (!point || point !== this.warning)) {
+        this.warning = point;
+        this.#spawnTicks = this.definition.warningTicks;
+      }
+      if (this.#spawnTicks === 0) {
+        this.warning = undefined;
+        if (point) {
+          this.enemies.push(this.makeEnemy(point));
+          this.pending--;
+        }
+        this.#spawnTicks = point ? this.definition.intervalTicks : 15;
+      }
     }
     const n = this.enemies.length;
     let nextTurn = this.#turn;
@@ -111,6 +125,7 @@ export class SurvivalEncounter {
     if (this.state === "victory" || this.state === "defeat") return;
     if (!health) {
       this.state = "defeat";
+      this.warning = undefined;
       this.pending = 0;
       this.#spawnTicks = 0;
       for (const e of this.enemies) {

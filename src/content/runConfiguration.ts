@@ -49,6 +49,19 @@ export interface EnemyDefinition {
     readonly far: number;
     readonly speed: number;
   };
+  readonly shockwave?: {
+    readonly radius: number;
+    readonly damage: number;
+    readonly windup: number;
+    readonly contactReach: number;
+    readonly contactDamage: number;
+    readonly contactWindup: number;
+  };
+  readonly burst?: {
+    readonly damage: number;
+    readonly range: number;
+    readonly windup: number;
+  };
   readonly charge?: { readonly speed: number; readonly duration: number };
   readonly health: number;
   readonly speed: number;
@@ -67,6 +80,7 @@ export interface WaveDefinition {
     readonly count: number;
   }[];
   readonly maxAlive: number;
+  readonly warningTicks?: number;
   readonly firstSpawnTicks: number;
   readonly intervalTicks: number;
 }
@@ -201,6 +215,7 @@ export class RunConfiguration {
     id: string;
     schedule: readonly EnemyProfile[];
     maxAlive: number;
+    warningTicks?: number;
     firstSpawnTicks: number;
     intervalTicks: number;
   }>[];
@@ -341,6 +356,21 @@ export class RunConfiguration {
           ? !enemy.charge ||
             ![enemy.charge.speed, enemy.charge.duration].every(positive)
           : enemy.charge !== undefined) ||
+        (enemy.shockwave !== undefined &&
+          (enemy.behavior !== "charge" ||
+            ![
+              enemy.shockwave.radius,
+              enemy.shockwave.damage,
+              enemy.shockwave.windup,
+              enemy.shockwave.contactDamage,
+              enemy.shockwave.contactReach,
+              enemy.shockwave.contactWindup,
+            ].every(positive))) ||
+        (enemy.burst !== undefined &&
+          (enemy.behavior !== "ranged" ||
+            ![enemy.burst.damage, enemy.burst.range, enemy.burst.windup].every(
+              positive,
+            ))) ||
         ![
           enemy.health,
           enemy.speed,
@@ -379,6 +409,10 @@ export class RunConfiguration {
           definition: Object.freeze({
             ...enemy,
             ...(enemy.ranged && { ranged: Object.freeze({ ...enemy.ranged }) }),
+            ...(enemy.shockwave && {
+              shockwave: Object.freeze({ ...enemy.shockwave }),
+            }),
+            ...(enemy.burst && { burst: Object.freeze({ ...enemy.burst }) }),
             ...(enemy.charge && { charge: Object.freeze({ ...enemy.charge }) }),
           }),
           grid,
@@ -394,6 +428,10 @@ export class RunConfiguration {
         if (
           !nonblank(wave.id) ||
           waveIds.has(wave.id) ||
+          (wave.warningTicks !== undefined &&
+            (!integer(wave.warningTicks) ||
+              wave.warningTicks > wave.firstSpawnTicks ||
+              wave.warningTicks > wave.intervalTicks)) ||
           !integer(wave.firstSpawnTicks, 0) ||
           !integer(wave.intervalTicks) ||
           !entries(wave.groups, 1, 64)
@@ -414,6 +452,7 @@ export class RunConfiguration {
           id: wave.id,
           schedule: Object.freeze(schedule),
           maxAlive: wave.maxAlive,
+          warningTicks: wave.warningTicks,
           firstSpawnTicks: wave.firstSpawnTicks,
           intervalTicks: wave.intervalTicks,
         });
