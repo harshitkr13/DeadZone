@@ -11,3 +11,5 @@ The survival MVP awards five supplies per collected Pursuer drop. Collection rad
 The preview offers four weapons on fresh-run initialization. Refill quantities, emergency rounds and per-level damage bonuses follow the selected weapon. A Scattergun upgrade adds 2 per ray. Prices and the two-level cap follow the MVP economy.
 
 Phase 07D keeps progression for the page session. Salvage Yard unlocks Pumping Station and Scattergun. Pumping Station unlocks Freight Depot and Pulse Launcher. All three clears complete the campaign. The highest cleared difficulty and fastest result at that difficulty are tracked per map. Preview runs and defeats grant no unlocks. See the [Phase 07D report](../phase-reports/07d-campaign-and-difficulty.md).
+
+Version 1 stores best clears per map and difficulty, plus endless best waves. Access is derived from validated campaign records. Explicit reset clears only DeadZone progression. Incompatible records are protected and storage failures retain in-memory play. Retry save writes the latest pending improvement on request. Reset cancels a pending retry. See the [Phase 07E report](../phase-reports/07e-endless-mode-and-persistence.md).

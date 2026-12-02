@@ -433,7 +433,9 @@ export function createDevelopmentScene(
     );
     resources.push(drum);
     silhouettes.set("pursuer", { geometry: drum, color: 0xf06c53, height: 1 });
-    const profiles = configuration.waves.flatMap((w) => w.schedule);
+    const profiles = configuration.endless
+      ? configuration.profiles
+      : configuration.waves.flatMap((w) => w.schedule);
     const addShape = (
       id: string,
       make: () => BoxGeometry | CylinderGeometry,

@@ -1,3 +1,4 @@
+import { ProgressionStorage } from "./content/progressionStorage";
 import "./styles/main.css";
 import {
   bossPreview,
@@ -15,7 +16,8 @@ import { mountGame } from "./core/mountGame";
 const host = document.querySelector<HTMLElement>("#viewport");
 if (!host) throw new Error("DeadZone viewport is missing");
 
-const session = new CampaignSession();
+const storage = new ProgressionStorage(() => window.localStorage);
+const session = new CampaignSession(storage.load());
 const controls = document.createElement("form");
 controls.className = "run-selection";
 function selector(
@@ -38,6 +40,7 @@ function selector(
 const mode = selector("Mode", [
   { id: "preview", name: "Development Preview" },
   { id: "campaign", name: "Campaign" },
+  { id: "endless", name: "Endless" },
 ]).select;
 const previewChoices = [
   { id: "mvp", name: "Original MVP" },
@@ -60,7 +63,13 @@ difficulty.select.value = "normal";
 const weapon = selector("Weapon", previewWeapons);
 const button = document.createElement("button");
 button.textContent = "Start fresh run";
-controls.append(button);
+const reset = document.createElement("button");
+reset.type = "button";
+reset.textContent = "Reset progress";
+const retry = document.createElement("button");
+retry.type = "button";
+retry.textContent = "Retry save";
+controls.append(button, reset, retry);
 const progress = document.createElement("output");
 progress.className = "campaign-progress";
 progress.setAttribute("aria-live", "polite");
@@ -70,7 +79,14 @@ host.append(controls);
 let current = mountGame(host);
 const events = new AbortController();
 function updateSelection(message = "") {
-  const campaign = mode.value === "campaign";
+  const campaign = mode.value === "campaign" || mode.value === "endless";
+  const endless = mode.value === "endless";
+  mode.options[2].disabled = !session.completed;
+  mode.options[2].textContent = session.completed
+    ? "Endless"
+    : "Endless (locked)";
+  reset.hidden = !campaign;
+  retry.hidden = !campaign || !storage.canRetry;
   preview.label.hidden = campaign;
   for (const field of [map, difficulty, weapon]) field.label.hidden = !campaign;
   progress.hidden = !campaign;
@@ -91,27 +107,76 @@ function updateSelection(message = "") {
             : "");
     });
   }
-  progress.textContent =
-    (session.completed ? "Campaign complete. " : "") +
-    (message ? message + " " : "") +
-    "Campaign progress resets when the page reloads.";
+  const best = endless
+    ? session.bestEndless(map.select.value, difficulty.select.value)
+    : undefined;
+  const saveStatus = {
+    empty: "No saved progress.",
+    saved: "Progress saved on this browser.",
+    unsaved: "Progress is unsaved. Earlier progress may return on reload.",
+    unavailable: "Storage unavailable. Progress is held in memory.",
+    incompatible: "Incompatible save preserved. Progress is held in memory.",
+    recovered: "Invalid save ignored. Started with default progress.",
+    reset: "Saved progress reset.",
+  }[storage.status];
+  progress.textContent = [
+    session.completed
+      ? "Campaign complete."
+      : "Clear all campaign maps to unlock Endless.",
+    best ? "Best: wave " + best.completedWaves + "." : "",
+    message,
+    saveStatus,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 updateSelection();
-mode.addEventListener("change", () => updateSelection(), {
-  signal: events.signal,
-});
+for (const select of [mode, map.select, difficulty.select])
+  select.addEventListener("change", () => updateSelection(), {
+    signal: events.signal,
+  });
+retry.addEventListener(
+  "click",
+  () => {
+    storage.retry();
+    updateSelection();
+    if (retry.hidden) button.focus();
+  },
+  { signal: events.signal },
+);
+reset.addEventListener(
+  "click",
+  () => {
+    if (!window.confirm("Reset DeadZone campaign unlocks and endless records?"))
+      return;
+    session.reset();
+    const removed = storage.reset();
+    mode.value = "campaign";
+    map.select.value = "salvage-yard";
+    weapon.select.value = "starter-pistol";
+    current = mountGame(host);
+    updateSelection(removed ? "" : "Only in-memory progress was reset.");
+  },
+  { signal: events.signal },
+);
 controls.addEventListener(
   "submit",
   (event) => {
     event.preventDefault();
-    if (mode.value !== "campaign" && mode.value !== "preview") return;
-    if (mode.value === "campaign") {
+    if (
+      mode.value !== "campaign" &&
+      mode.value !== "preview" &&
+      mode.value !== "endless"
+    )
+      return;
+    if (mode.value !== "preview") {
       let run;
       try {
         run = session.prepare(
           map.select.value,
           difficulty.select.value,
           weapon.select.value,
+          mode.value,
         );
       } catch (error) {
         updateSelection(
@@ -122,14 +187,17 @@ controls.addEventListener(
       run.activate();
       current = mountGame(host, run.configuration, (outcome) => {
         const update = run.finish(outcome);
-        if (update)
-          updateSelection(
-            update.unlocked.length
-              ? "Unlocked " +
-                  update.unlocked.join(" and ") +
-                  ". Choose a map or restart to replay."
-              : "",
-          );
+        if (update) {
+          if (update.changed) storage.save(session.records());
+          if (update.changed || update.unlocked.length)
+            updateSelection(
+              update.unlocked.length
+                ? "Unlocked " +
+                    update.unlocked.join(" and ") +
+                    ". Choose a map or restart to replay."
+                : "",
+            );
+        }
       });
       updateSelection();
     } else {

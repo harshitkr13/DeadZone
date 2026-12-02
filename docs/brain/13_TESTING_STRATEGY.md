@@ -19,3 +19,5 @@ Use fixed-step tests for automatic fire, spread order, projectile sweeps and hos
 Boss acceptance includes flood fills at every content radius, command-driven preview victories, mixed-owner pool saturation, both desktop browsers and matching resource measurements across map changes. See the [Phase 07C report](../phase-reports/07c-maps-and-boss-encounters.md).
 
 Campaign verification includes all three ten-wave Normal clears through real commands, representative Easy and Hard gameplay, spawn timing and damage scaling assertions, progression isolation, and one terminal event per attempt. See the [Phase 07D report](../phase-reports/07d-campaign-and-difficulty.md).
+
+Endless acceptance distinguishes actual command-driven play beyond wave ten from synthetic long-run lifecycle stress. Browser recovery evidence covers earned unlocks, best-wave reload, reset and unavailable storage. See the [Phase 07E report](../phase-reports/07e-endless-mode-and-persistence.md).

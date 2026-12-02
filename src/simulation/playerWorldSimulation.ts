@@ -1,3 +1,4 @@
+import { maxRunTicks } from "../content/endless";
 import { Projectiles } from "../combat/projectiles";
 import {
   mvpRun,
@@ -51,6 +52,7 @@ export type Player = Readonly<
     run: {
       state: SurvivalEncounter["state"];
       wave: number;
+      completedWaves: number;
       warning?: Point;
       pending: number;
       currency: number;
@@ -62,7 +64,7 @@ export type Player = Readonly<
   }
 >;
 export interface RunOutcome {
-  readonly outcome: "victory" | "defeat";
+  readonly outcome: "victory" | "defeat" | "wave-clear";
   readonly completedWaves: number;
   readonly eliminations: number;
   readonly ticks: number;
@@ -83,11 +85,23 @@ export function claimRunOutcome(
 export class PlayerWorldSimulation {
   #outcome?: RunOutcome;
   takeOutcome(): RunOutcome | undefined {
-    const { state, wave, eliminated } = this.#run;
-    if (this.#outcome || (state !== "victory" && state !== "defeat")) return;
+    const { state, completedWaves, eliminated } = this.#run;
+    const outcome =
+      state === "victory" || state === "defeat"
+        ? state
+        : this.configuration.endless && state === "intermission"
+          ? "wave-clear"
+          : undefined;
+    if (
+      !outcome ||
+      (this.#outcome?.outcome === outcome &&
+        this.#outcome.completedWaves === completedWaves)
+    )
+      return;
+    if (this.#outcome) pendingOutcomes.delete(this.#outcome);
     this.#outcome = Object.freeze({
-      outcome: state,
-      completedWaves: state === "victory" ? wave : wave - 1,
+      outcome,
+      completedWaves,
       eliminations: eliminated,
       ticks: this.ticks,
     });
@@ -136,6 +150,7 @@ export class PlayerWorldSimulation {
       run: {
         state: this.#run.state,
         wave: this.#run.wave,
+        completedWaves: this.#run.completedWaves,
         warning: this.#run.warning && { ...this.#run.warning },
         pending: this.#run.pending,
         currency: this.#run.currency,
@@ -169,6 +184,14 @@ export class PlayerWorldSimulation {
   step(cmd?: Command) {
     if (this.#player.health <= 0 || this.#run.state === "victory") return;
     this.ticks++;
+    if (this.configuration.endless && this.ticks === maxRunTicks) {
+      this.#player.health = 0;
+      this.#player.moving = this.#player.sprinting = false;
+      this.#run.finish(this.#player, 0);
+      this.#combat.cancelTransientEffects();
+      this.#projectiles.clear();
+      return;
+    }
     const { map, economy, weapon } = this.configuration;
     const p = this.#player,
       dt = this.stepSeconds;
@@ -219,8 +242,15 @@ export class PlayerWorldSimulation {
     const run = this.#run;
     if (run.state === "intermission" && cmd?.shop) {
       run.shopMessage = "Purchase unavailable: check supplies and capacity.";
-      if (cmd.shop === "next") run.nextWave();
-      else if (
+      if (cmd.shop === "next") {
+        const wave = run.wave;
+        run.nextWave();
+        if (this.configuration.endless && run.wave !== wave) {
+          if (this.#outcome) pendingOutcomes.delete(this.#outcome);
+          this.#outcome = undefined;
+          this.#combat.clearShotFeedback();
+        }
+      } else if (
         cmd.shop === "damage" &&
         run.damageLevel < economy.damageLevels &&
         run.currency >= economy.damagePrice

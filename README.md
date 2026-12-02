@@ -36,4 +36,6 @@ Choose **Original MVP** for the Pursuer-only run. Use **Fresh run** to select on
 
 Choose **Pumping Station** or **Freight Depot** and a weapon under **Fresh run** to play a three-wave boss preview. Restart keeps your selection. The original Salvage Yard MVP remains the default. [Maps, boss mechanics and verification](docs/phase-reports/07c-maps-and-boss-encounters.md).
 
-Choose **Campaign** under **Mode** to play ten-wave versions of all three maps. Start with Salvage Yard, a Starter Pistol or Rapid Carbine, and Easy, Normal or Hard. Map clears unlock the next map and weapon for the current page session. Reloading resets progress. See the [Phase 07D report](docs/phase-reports/07d-campaign-and-difficulty.md).
+Choose **Campaign** under **Mode** to play ten-wave versions of all three maps. Start with Salvage Yard, a Starter Pistol or Rapid Carbine, and Easy, Normal or Hard. Map clears unlock the next map and weapon. See the [Phase 07D report](docs/phase-reports/07d-campaign-and-difficulty.md).
+
+Clear all three campaign maps to unlock **Endless**. Campaign clears and endless best waves are saved on the current browser. Reload starts fresh gameplay with saved unlocks. Use **Reset progress** in the campaign selector to erase DeadZone progression after confirmation. [Phase 07E report](docs/phase-reports/07e-endless-mode-and-persistence.md).

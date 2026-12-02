@@ -148,10 +148,17 @@ export class Combat {
     this.#reserve = Math.min(this.definition.reserveCapacity, before + rounds);
     return this.#reserve > before;
   }
-  cancelTransientEffects() {
-    this.#reload = 0;
+  clearShotFeedback() {
+    this.#shot = undefined;
+    this.#clearFlash();
+  }
+  #clearFlash() {
     this.#flash = 0;
     this.#feedback.length = 0;
+  }
+  cancelTransientEffects() {
+    this.#reload = 0;
+    this.#clearFlash();
   }
   step(
     dt: number,

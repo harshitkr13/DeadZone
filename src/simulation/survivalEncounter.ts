@@ -1,3 +1,4 @@
+import { maxEndlessWave } from "../content/endless";
 import type { Projectiles } from "../combat/projectiles";
 import { Pursuer } from "../enemy/pursuer";
 import { mvpRun, type RunConfiguration } from "../content/runConfiguration";
@@ -8,6 +9,8 @@ export class SurvivalEncounter {
   pickups: { id: string; x: number; z: number }[] = [];
   state: "active" | "intermission" | "victory" | "defeat" = "active";
   wave = 1;
+  completedWaves = 0;
+  #definition: RunConfiguration["waves"][number];
   pending: number;
   currency = 0;
   damageLevel = 0;
@@ -20,6 +23,7 @@ export class SurvivalEncounter {
 
   constructor(readonly config: RunConfiguration = mvpRun) {
     const first = config.waves[0];
+    this.#definition = first;
     this.pending = first.schedule.length;
     this.#spawnTicks = first.firstSpawnTicks;
     if (first.firstSpawnTicks === 0) {
@@ -28,12 +32,11 @@ export class SurvivalEncounter {
       this.#spawnTicks = first.intervalTicks;
     }
   }
-  private get definition() {
-    return this.config.waves[this.wave - 1];
-  }
   private makeEnemy(position: Point) {
     const profile =
-      this.definition.schedule[this.definition.schedule.length - this.pending];
+      this.#definition.schedule[
+        this.#definition.schedule.length - this.pending
+      ];
     return new Pursuer(
       profile.definition.id + "-" + ++this.#serial,
       position,
@@ -53,13 +56,14 @@ export class SurvivalEncounter {
     if (this.pending && this.#spawnTicks > 0) this.#spawnTicks--;
     if (
       this.pending &&
-      this.#spawnTicks <= (this.definition.warningTicks ?? 0) &&
-      this.enemies.filter((e) => e.health > 0).length < this.definition.maxAlive
+      this.#spawnTicks <= (this.#definition.warningTicks ?? 0) &&
+      this.enemies.filter((e) => e.health > 0).length <
+        this.#definition.maxAlive
     ) {
       const spawnPoints = this.config.map.enemySpawns;
       const profile =
-        this.definition.schedule[
-          this.definition.schedule.length - this.pending
+        this.#definition.schedule[
+          this.#definition.schedule.length - this.pending
         ];
       const enemyRadius = profile.definition.radius;
       const isSafe = (p: Point) =>
@@ -82,9 +86,9 @@ export class SurvivalEncounter {
           }
         }
       }
-      if (this.definition.warningTicks && (!point || point !== this.warning)) {
+      if (this.#definition.warningTicks && (!point || point !== this.warning)) {
         this.warning = point;
-        this.#spawnTicks = this.definition.warningTicks;
+        this.#spawnTicks = this.#definition.warningTicks;
       }
       if (this.#spawnTicks === 0) {
         this.warning = undefined;
@@ -92,7 +96,7 @@ export class SurvivalEncounter {
           this.enemies.push(this.makeEnemy(point));
           this.pending--;
         }
-        this.#spawnTicks = point ? this.definition.intervalTicks : 15;
+        this.#spawnTicks = point ? this.#definition.intervalTicks : 15;
       }
     }
     const n = this.enemies.length;
@@ -149,17 +153,25 @@ export class SurvivalEncounter {
       this.state === "active" &&
       !this.pending &&
       this.enemies.every((e) => !e.health)
-    )
+    ) {
+      this.completedWaves = this.wave;
       this.state =
-        this.wave === this.config.waves.length ? "victory" : "intermission";
+        !this.config.endless && this.wave === this.config.waves.length
+          ? "victory"
+          : "intermission";
+    }
   }
   nextWave() {
     if (this.state !== "intermission") return;
+    if (this.config.endless && this.wave === maxEndlessWave) return;
     this.shopMessage = "";
     this.wave++;
-    this.pending = this.definition.schedule.length;
+    this.#definition =
+      this.config.endless?.(this.wave) ?? this.config.waves[this.wave - 1];
+    if (this.config.endless) this.pickups.length = 0;
+    this.pending = this.#definition.schedule.length;
     this.enemies.length = 0;
-    this.#spawnTicks = this.definition.firstSpawnTicks;
+    this.#spawnTicks = this.#definition.firstSpawnTicks;
     this.state = "active";
   }
 }

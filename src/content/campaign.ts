@@ -1,4 +1,9 @@
 import {
+  endlessEliminations,
+  endlessWave,
+  endlessEnemyCapacity,
+} from "./endless";
+import {
   previewEnemies,
   previewWeapons,
   warden,
@@ -91,6 +96,7 @@ export function campaignConfiguration(
   mapId: string,
   difficultyId: string,
   weaponId: string,
+  endless = false,
 ) {
   const index = campaignMaps.findIndex((map) => map.id === mapId);
   const difficulty = difficulties.find((preset) => preset.id === difficultyId);
@@ -136,17 +142,25 @@ export function campaignConfiguration(
     // Definitions above already contain effective damage for every attack.
     difficulty: { id: difficulty.id, enemyDamageScale: 1 },
     economy: { ...mvpDefinition.economy, reward: difficulty.reward },
-    waves: waves.map((groups, i) => ({
-      id: "campaign-wave-" + (i + 1),
-      groups,
-      maxAlive: Math.min(
-        index === 0 ? 6 : 8,
-        groups.reduce((total, group) => total + group.count, 0),
-      ),
-      firstSpawnTicks: 90,
-      intervalTicks: round(intervals[i] * difficulty.interval),
-      warningTicks: 60,
-    })),
+    ...(endless && {
+      endless: {
+        capacity: endlessEnemyCapacity,
+        wave: (wave: number) => endlessWave(mapId, wave, difficulty.interval),
+      },
+    }),
+    waves: endless
+      ? [endlessWave(mapId, 1, difficulty.interval)]
+      : waves.map((groups, i) => ({
+          id: "campaign-wave-" + (i + 1),
+          groups,
+          maxAlive: Math.min(
+            index === 0 ? 6 : 8,
+            groups.reduce((total, group) => total + group.count, 0),
+          ),
+          firstSpawnTicks: 90,
+          intervalTicks: round(intervals[i] * difficulty.interval),
+          warningTicks: 60,
+        })),
   });
 }
 
@@ -158,38 +172,106 @@ export interface CampaignResult extends RunOutcome {
   readonly difficultyId: string;
 }
 
+export type StoredResult = Pick<
+  RunOutcome,
+  "completedWaves" | "eliminations" | "ticks"
+> & {
+  readonly mode: "campaign" | "endless";
+  readonly mapId: string;
+  readonly difficultyId: string;
+  readonly weaponId: string;
+};
+export interface ProgressionRecords {
+  readonly campaign: readonly StoredResult[];
+  readonly endless: readonly StoredResult[];
+}
+const key = (mapId: string, difficultyId: string) => mapId + "/" + difficultyId;
+
 export class CampaignSession {
-  #best = new Map<string, CampaignResult>();
+  #campaign = new Map<string, StoredResult>();
+  #endless = new Map<string, StoredResult>();
   #serial = 0;
   #active?: RunConfiguration;
 
+  constructor(records?: ProgressionRecords) {
+    for (const record of records?.campaign ?? [])
+      this.#campaign.set(key(record.mapId, record.difficultyId), record);
+    for (const record of records?.endless ?? [])
+      this.#endless.set(key(record.mapId, record.difficultyId), record);
+  }
   retire() {
     this.#active = undefined;
   }
-
+  reset() {
+    this.retire();
+    this.#campaign.clear();
+    this.#endless.clear();
+  }
+  records(): ProgressionRecords {
+    const copy = ({
+      mode,
+      mapId,
+      difficultyId,
+      weaponId,
+      completedWaves,
+      eliminations,
+      ticks,
+    }: StoredResult): StoredResult => ({
+      mode,
+      mapId,
+      difficultyId,
+      weaponId,
+      completedWaves,
+      eliminations,
+      ticks,
+    });
+    return {
+      campaign: [...this.#campaign.values()].map(copy),
+      endless: [...this.#endless.values()].map(copy),
+    };
+  }
   get completed() {
-    return this.#best.size === campaignMaps.length;
+    return campaignMaps.every((map) => this.best(map.id));
   }
   canStartMap(id: string) {
     const index = campaignMaps.findIndex((map) => map.id === id);
     return (
-      index === 0 || (index > 0 && this.#best.has(campaignMaps[index - 1].id))
+      index === 0 || (index > 0 && !!this.best(campaignMaps[index - 1].id))
     );
   }
   canUseWeapon(id: string) {
     const index = previewWeapons.findIndex((weapon) => weapon.id === id);
-    return (
-      index >= 0 && (index < 2 || this.#best.has(campaignMaps[index - 2].id))
-    );
+    return index >= 0 && (index < 2 || !!this.best(campaignMaps[index - 2].id));
   }
   best(mapId: string) {
-    return this.#best.get(mapId);
+    for (let i = difficulties.length - 1; i >= 0; i--) {
+      const record = this.#campaign.get(key(mapId, difficulties[i].id));
+      if (record) return record;
+    }
+  }
+  bestEndless(mapId: string, difficultyId: string) {
+    return this.#endless.get(key(mapId, difficultyId));
   }
 
-  prepare(mapId: string, difficultyId: string, weaponId: string) {
-    if (!this.canStartMap(mapId) || !this.canUseWeapon(weaponId))
+  prepare(
+    mapId: string,
+    difficultyId: string,
+    weaponId: string,
+    mode: StoredResult["mode"] = "campaign",
+  ) {
+    if (
+      (mode !== "campaign" && mode !== "endless") ||
+      !this.canStartMap(mapId) ||
+      !this.canUseWeapon(weaponId) ||
+      (mode === "endless" && !this.completed)
+    )
       throw Error("Campaign selection is locked");
-    const configuration = campaignConfiguration(mapId, difficultyId, weaponId);
+    const configuration = campaignConfiguration(
+      mapId,
+      difficultyId,
+      weaponId,
+      mode === "endless",
+    );
     let activated = false;
     return {
       configuration,
@@ -210,40 +292,50 @@ export class CampaignSession {
         const previousWeapons = previewWeapons.map((weapon) =>
           this.canUseWeapon(weapon.id),
         );
+        const completedBefore = this.completed;
         const result = Object.freeze({
           ...outcome,
           id: ++this.#serial,
-          mode: "campaign" as const,
+          mode,
           mapId,
           weaponId,
           difficultyId,
         });
-        if (
-          result.outcome === "victory" &&
-          result.completedWaves === configuration.waves.length &&
-          result.eliminations === configuration.pickupCapacity
-        ) {
-          const best = this.#best.get(mapId);
-          const rank = (id: string) =>
-            difficulties.findIndex((preset) => preset.id === id);
-          if (
-            !best ||
-            rank(difficultyId) > rank(best.difficultyId) ||
-            (difficultyId === best.difficultyId && result.ticks < best.ticks)
-          )
-            this.#best.set(mapId, result);
-        }
+        const recordId = key(mapId, difficultyId);
+        const records = mode === "endless" ? this.#endless : this.#campaign;
+        const best = records.get(recordId);
+        const qualifies =
+          mode === "campaign"
+            ? result.outcome === "victory" &&
+              result.completedWaves === configuration.waves.length &&
+              result.eliminations === configuration.pickupCapacity
+            : result.outcome === "wave-clear" &&
+              result.eliminations ===
+                endlessEliminations(mapId, result.completedWaves);
+        const changed =
+          qualifies &&
+          (!best ||
+            result.completedWaves > best.completedWaves ||
+            (result.completedWaves === best.completedWaves &&
+              result.ticks < best.ticks));
+        if (changed) records.set(recordId, result);
         return {
           result,
+          changed,
           unlocked: [
-            ...campaignMaps.filter(
-              (map, i) => !previouslyUnlocked[i] && this.canStartMap(map.id),
-            ),
-            ...previewWeapons.filter(
-              (weapon, i) =>
-                !previousWeapons[i] && this.canUseWeapon(weapon.id),
-            ),
-          ].map((item) => item.name),
+            ...campaignMaps
+              .filter(
+                (map, i) => !previouslyUnlocked[i] && this.canStartMap(map.id),
+              )
+              .map((map) => map.name),
+            ...previewWeapons
+              .filter(
+                (weapon, i) =>
+                  !previousWeapons[i] && this.canUseWeapon(weapon.id),
+              )
+              .map((weapon) => weapon.name),
+            ...(!completedBefore && this.completed ? ["Endless"] : []),
+          ],
         };
       },
     };

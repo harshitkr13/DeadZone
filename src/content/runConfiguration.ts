@@ -99,6 +99,10 @@ export interface EconomyDefinition {
 }
 
 export interface RunDefinition {
+  readonly endless?: {
+    readonly capacity: number;
+    readonly wave: (number: number) => WaveDefinition;
+  };
   readonly map: MapDefinition;
   readonly weapon: WeaponDefinition;
   readonly enemies: readonly EnemyDefinition[];
@@ -219,6 +223,8 @@ export class RunConfiguration {
     firstSpawnTicks: number;
     intervalTicks: number;
   }>[];
+  readonly endless?: (wave: number) => RunConfiguration["waves"][number];
+  readonly profiles: readonly EnemyProfile[];
   readonly enemyCapacity: number;
   readonly pickupCapacity: number;
 
@@ -420,47 +426,70 @@ export class RunConfiguration {
         }),
       );
     }
+    const resolveWave = (wave: WaveDefinition) => {
+      if (
+        !wave ||
+        !nonblank(wave.id) ||
+        (wave.warningTicks !== undefined &&
+          (!integer(wave.warningTicks) ||
+            wave.warningTicks > wave.firstSpawnTicks ||
+            wave.warningTicks > wave.intervalTicks)) ||
+        !integer(wave.firstSpawnTicks, 0) ||
+        !integer(wave.intervalTicks) ||
+        !entries(wave.groups, 1, 64)
+      )
+        throw Error("Invalid or duplicate wave definition");
+      const schedule: EnemyProfile[] = [];
+      for (const { enemyId, count } of wave.groups) {
+        const profile = profiles.get(enemyId);
+        if (!profile || !integer(count, 1, 64 - schedule.length))
+          throw Error("Invalid wave enemy group");
+        for (let i = 0; i < count; i++) schedule.push(profile);
+      }
+      if (!integer(wave.maxAlive, 1, schedule.length))
+        throw Error("Invalid encounter capacity");
+      return Object.freeze({
+        id: wave.id,
+        schedule: Object.freeze(schedule),
+        maxAlive: wave.maxAlive,
+        warningTicks: wave.warningTicks,
+        firstSpawnTicks: wave.firstSpawnTicks,
+        intervalTicks: wave.intervalTicks,
+      });
+    };
     if (!entries(waves, 1, 32)) throw Error("Invalid wave count");
-    const waveIds = new Set<string>();
-    let total = 0;
-    this.waves = Object.freeze(
-      waves.map((wave) => {
-        if (
-          !nonblank(wave.id) ||
-          waveIds.has(wave.id) ||
-          (wave.warningTicks !== undefined &&
-            (!integer(wave.warningTicks) ||
-              wave.warningTicks > wave.firstSpawnTicks ||
-              wave.warningTicks > wave.intervalTicks)) ||
-          !integer(wave.firstSpawnTicks, 0) ||
-          !integer(wave.intervalTicks) ||
-          !entries(wave.groups, 1, 64)
-        )
-          throw Error("Invalid or duplicate wave definition");
-        waveIds.add(wave.id);
-        const schedule: EnemyProfile[] = [];
-        for (const { enemyId, count } of wave.groups) {
-          const profile = profiles.get(enemyId);
-          if (!profile || !integer(count, 1, 64 - schedule.length))
-            throw Error("Invalid wave enemy group");
-          for (let i = 0; i < count; i++) schedule.push(profile);
-        }
-        total += schedule.length;
-        if (!integer(wave.maxAlive, 1, schedule.length) || total > 512)
-          throw Error("Invalid encounter capacity");
-        return Object.freeze({
-          id: wave.id,
-          schedule: Object.freeze(schedule),
-          maxAlive: wave.maxAlive,
-          warningTicks: wave.warningTicks,
-          firstSpawnTicks: wave.firstSpawnTicks,
-          intervalTicks: wave.intervalTicks,
-        });
-      }),
+    this.waves = Object.freeze(waves.map(resolveWave));
+    const total = this.waves.reduce(
+      (sum, wave) => sum + wave.schedule.length,
+      0,
     );
-    // Corpses remain visible until the next wave. Pickups can persist across waves.
-    this.enemyCapacity = Math.max(...this.waves.map((w) => w.schedule.length));
-    this.pickupCapacity = total;
+    if (
+      total > 512 ||
+      new Set(this.waves.map((wave) => wave.id)).size !== this.waves.length
+    )
+      throw Error("Invalid or duplicate wave definition");
+    this.profiles = Object.freeze([...profiles.values()]);
+    const endless = definition.endless;
+    if (endless) {
+      const { capacity, wave } = endless;
+      if (
+        !integer(capacity, 1, 64) ||
+        this.waves.length !== 1 ||
+        typeof wave !== "function" ||
+        this.waves[0].schedule.length > capacity
+      )
+        throw Error("Invalid endless configuration");
+      this.endless = (number) => {
+        const resolved = resolveWave(wave(number));
+        if (resolved.schedule.length > capacity)
+          throw Error("Invalid endless encounter capacity");
+        return resolved;
+      };
+    }
+    this.enemyCapacity =
+      endless?.capacity ??
+      Math.max(...this.waves.map((wave) => wave.schedule.length));
+    this.pickupCapacity = endless?.capacity ?? total;
     Object.freeze(this);
   }
 }

@@ -1,3 +1,4 @@
+import { maxEndlessWave } from "../content/endless";
 import { SIMULATION_HZ } from "../core/fixedStepClock";
 import type { GameRuntime } from "../core/gameRuntime";
 
@@ -23,10 +24,13 @@ export function createDiagnostics(
   const mapLabel = document.createElement("p");
   mapLabel.className = "development-label";
   const difficulty = configuration.difficulty.id;
+  const endless = !!configuration.endless;
   mapLabel.textContent =
     map.name +
     (campaign
-      ? " / Campaign / " + difficulty[0].toUpperCase() + difficulty.slice(1)
+      ? (endless ? " / Endless / " : " / Campaign / ") +
+        difficulty[0].toUpperCase() +
+        difficulty.slice(1)
       : configuration === mvpRun
         ? " / Original MVP"
         : " / Development preview");
@@ -87,6 +91,7 @@ export function createDiagnostics(
     label: string;
     button: HTMLButtonElement;
   }[] = [];
+  let advance: HTMLButtonElement | undefined;
   for (const [id, label] of [
     [
       "ammo",
@@ -107,6 +112,7 @@ export function createDiagnostics(
     });
     shop.append(button);
     if (id !== "next") offers.push({ id, label, button });
+    else advance = button;
   }
   shop.hidden = true;
   let previousTarget: string | undefined,
@@ -117,6 +123,8 @@ export function createDiagnostics(
     lastPlayerHealth = -1;
   function updateCombat(player: Player) {
     shop.hidden = player.run.state !== "intermission";
+    if (advance && endless)
+      advance.disabled = player.run.wave === maxEndlessWave;
     const c = player.combat;
     const effectiveDamage =
       weapon.damage +
@@ -147,8 +155,9 @@ export function createDiagnostics(
     const status =
       "Wave " +
       player.run.wave +
-      "/" +
-      waves.length +
+      (endless
+        ? " / " + player.run.completedWaves + " cleared"
+        : "/" + waves.length) +
       " · " +
       player.run.currency +
       " supplies · " +
@@ -164,7 +173,12 @@ export function createDiagnostics(
             "/" +
             economy.damageLevels +
             " · " +
-            player.run.shopMessage
+            (endless && player.run.wave === maxEndlessWave
+              ? "Wave limit reached. Restart to play again."
+              : player.run.shopMessage) +
+            (endless
+              ? " / Uncollected drops expire when you start the next wave."
+              : "")
           : player.enemies.some((e) => e.mode === "dash")
             ? "Charge in progress"
             : player.enemies.some((e) => e.mode === "windup")
