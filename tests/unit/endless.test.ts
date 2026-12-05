@@ -178,7 +178,8 @@ it("generates deterministic, bounded waves and only the original site bosses", (
 
 it(
   "retires actors, drops and wave definitions across 1,000 synthetic transitions",
-  { timeout: 15000 },
+  // Around 1.34 million simulated ticks can exceed 15 seconds under some loads.
+  { timeout: 30000 },
   () => {
     const config = campaignConfiguration(
       "pumping-station",

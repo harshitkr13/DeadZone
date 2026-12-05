@@ -143,3 +143,36 @@ Approved requirements are HTML overlays on the Three.js canvas for title, mode, 
 Produce original low-poly environments and distinguishable player, enemy and boss silhouettes, pickups and scenery. Carry forward recognizable weapon profiles, readable boss warning timing and hit, damage and pickup feedback through production animation and visual effects. Approve palette, orientation and export scale on one reference actor first. Use consistent ground pivots and scale, retain editable files and generator parameters, and trace runtime exports and usage rights in the asset registry. Measure scene cost before setting budgets. Audio and music must activate after a user gesture, persist volume and mute and consume gameplay events once. Preserve fixed-step simulation, collision-authoritative map layouts, immutable run configuration, session-owned results and progression, and renderer-owned resources. Settings survive a run reset.
 
 The current interface opens the development preview directly and exposes run selectors, debug HUD, shop controls and a browser confirmation prompt. It has procedural greybox presentation and no production title flow, settings UI, audio or music. The approved scope leaves palette, art direction, exact production weapon and boss treatment, animation list, effect style, audio sources and budgets, adapter choice and settings beyond volume and mute for design review. Proposed milestones are accessible menu and settings flow, one approved asset and effects reference, remaining art and combat presentation, then audio and final play-to-results and provenance checks. Phase 08 requires separate authorization.
+
+## Post-commit remediation — 2026-12-05
+
+The local Phase 07F milestone `8ad5c1ff12da7665e50a8e0fea2995635f8eb639` preserved the approved commit tree. Subsequent verification found one low-severity development dependency advisory and a test timeout. These findings concern the committed baseline and remain part of its verification history.
+
+### Dependency advisory
+
+The full audit initially exited 1 with one low finding, `minimatch` 11.0.9. The runtime-only audit exited 0 with no findings. Advisory GHSA-3924-r96c-gp9w (CVE-2026-141514) affects 11.0.6 through 11.0.9 and identifies 11.0.10 as the patch. [GitHub advisory](https://github.com/advisories/GHSA-3924-r96c-gp9w)
+
+`npm explain minimatch` and `npm ls minimatch --all` showed one shared instance. ESLint 10.16.0 and its `@eslint/config-array` 0.23.7 dependency both request `^11.0.5`. `typescript-eslint` 8.74.0 also reaches it through `@typescript-eslint/typescript-estree` 8.74.0, which requests `^11.0.1`. Version 11.0.10 satisfies all three ranges. Only `version`, `resolved` and `integrity` in `node_modules/minimatch`'s lockfile record changed. The npm registry provided the 11.0.10 tarball and integrity, and its dependency ranges and Node engine range matched the prior record. The clean `npm ci` exited 0 with Node 22.22.2 and npm 10.9.7. Both audits then exited 0 with zero findings, and the resolved dependency tree contains only the patched version. Three.js 0.187.0 remains the sole direct runtime dependency, and `cross-spawn` remains at 7.1.2.
+
+### Stress-test timing
+
+The first post-commit suite had 190 passes and one failure when the 1,000-wave test reached 15.339 seconds against its 15-second timeout. The unchanged rerun passed 191 tests. An earlier isolated run took 7.28 seconds for the whole runner. Before remediation on December 5, the case took 2.530 seconds in isolation and 3.850 seconds in the default full suite. The corresponding runner times were 2.79 and 4.87 seconds. These runs did not reproduce the timeout.
+
+An instrumented copy of the original case accounted for a 2.834-second body. It constructed one configuration and encounter with five radius-specific grids in about 30 ms. It ran 1,335,868 spawn-countdown ticks, spending about 2,174 ms in `advance`, including 979 ms across 21,407 route calls and zero fallback routes. The per-tick actor scan and assertion blocks took about 413 ms. The extra retirement tick, `finish` and `nextWave` took about 28 ms combined. The same profiles and grids are reused across waves. The test creates no timers or external resources, and the temporary profiling copy restored its route probe and was removed. The phase samples include timer overhead.
+
+The single-worker diagnostic full suite took 12.71 seconds, with 2.375 seconds in the case. Default-worker suite samples took 3.40 to 3.90 seconds overall, with 2.621 to 3.101 seconds in the case. This shows how the case and total suite durations can move differently under runner workloads. The cause of the earlier 15.339-second sample remains unknown. Most measured work was legitimate simulation. The test now has a scoped 30-second timeout to provide headroom over the observed failure. The scenario, all 1,000 transitions, assertions, numeric limits, and global settings are unchanged.
+
+| Post-correction run | Case duration | Total runner duration | Exit | Results |
+| --- | ---: | ---: | ---: | --- |
+| Isolated 1 | 2.964 s | 3.46 s | 0 | Target passed |
+| Isolated 2 | 2.567 s | 2.94 s | 0 | Target passed |
+| Isolated 3 | 2.070 s | 2.34 s | 0 | Target passed |
+| Full suite 1 | 2.748 s | 3.73 s | 0 | 191 passed in 16 files |
+| Full suite 2 | 2.621 s | 3.40 s | 0 | 191 passed in 16 files |
+| Full suite 3 | 3.101 s | 3.90 s | 0 | 191 passed in 16 files |
+
+The plain `npm run test` run also passed all 191 cases in 3.69 seconds. The measurements show repeatability on this machine. Different environments can still affect execution time.
+
+### Readiness and handoff
+
+The remediation affects the lockfile, the test's scoped timeout and comment, this report and the AI assistance log. Production gameplay, balance, runtime dependencies, the asset registry, and the pinned CI workflow match the Phase 07F commit. The prior browser gameplay evidence applies to those unchanged paths. The local remediation is ready for a separately authorized corrective commit. Publication requires separate authorization and hosted CI remains pending. Developer playtesting, browser frame-pacing outliers, sustained GPU and heap behavior, Warden navigation profiling, broader compatibility, final licensing and RustLabs eligibility remain open at their previously approved milestones.
