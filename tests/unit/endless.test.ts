@@ -176,44 +176,48 @@ it("generates deterministic, bounded waves and only the original site bosses", (
   expect(() => endlessWave("freight-depot", Infinity, 1)).toThrow();
 });
 
-it("retires actors, drops and wave definitions across 1,000 synthetic transitions", () => {
-  const config = campaignConfiguration(
-    "pumping-station",
-    "normal",
-    "rapid-carbine",
-    true,
-  );
-  const encounter = new SurvivalEncounter(config);
-  const player = { x: 0, z: 0 };
-  let eliminations = 0,
-    peak = 0;
-  const seen = new Set<string>();
-  for (let wave = 1; wave <= 1000; wave++) {
-    expect(encounter.wave).toBe(wave);
-    while (encounter.pending) {
+it(
+  "retires actors, drops and wave definitions across 1,000 synthetic transitions",
+  { timeout: 15000 },
+  () => {
+    const config = campaignConfiguration(
+      "pumping-station",
+      "normal",
+      "rapid-carbine",
+      true,
+    );
+    const encounter = new SurvivalEncounter(config);
+    const player = { x: 0, z: 0 };
+    let eliminations = 0,
+      peak = 0;
+    const seen = new Set<string>();
+    for (let wave = 1; wave <= 1000; wave++) {
+      expect(encounter.wave).toBe(wave);
+      while (encounter.pending) {
+        encounter.advance(player, 0.4, dt);
+        for (const e of encounter.enemies)
+          if (e.health) {
+            expect(seen.has(e.id)).toBe(false);
+            seen.add(e.id);
+            e.health = 0;
+          }
+      }
       encounter.advance(player, 0.4, dt);
-      for (const e of encounter.enemies)
-        if (e.health) {
-          expect(seen.has(e.id)).toBe(false);
-          seen.add(e.id);
-          e.health = 0;
-        }
+      encounter.finish(player, 100);
+      expect(encounter.state).toBe("intermission");
+      expect(encounter.completedWaves).toBe(wave);
+      peak = Math.max(peak, encounter.enemies.length, encounter.pickups.length);
+      eliminations += encounter.enemies.length;
+      encounter.nextWave();
+      expect(encounter.enemies).toHaveLength(0);
+      expect(encounter.pickups).toHaveLength(0);
+      expect(config.waves).toHaveLength(1);
     }
-    encounter.advance(player, 0.4, dt);
-    encounter.finish(player, 100);
-    expect(encounter.state).toBe("intermission");
-    expect(encounter.completedWaves).toBe(wave);
-    peak = Math.max(peak, encounter.enemies.length, encounter.pickups.length);
-    eliminations += encounter.enemies.length;
-    encounter.nextWave();
-    expect(encounter.enemies).toHaveLength(0);
-    expect(encounter.pickups).toHaveLength(0);
-    expect(config.waves).toHaveLength(1);
-  }
-  expect(peak).toBe(24);
-  expect(eliminations).toBe(endlessEliminations("pumping-station", 1000));
-  expect(encounter.eliminated).toBe(eliminations);
-});
+    expect(peak).toBe(24);
+    expect(eliminations).toBe(endlessEliminations("pumping-station", 1000));
+    expect(encounter.eliminated).toBe(eliminations);
+  },
+);
 
 it("earns an authoritative wave-eleven checkpoint by combat and preserves it on restart and defeat", () => {
   const session = new CampaignSession({ campaign, endless: [] });

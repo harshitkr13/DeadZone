@@ -39,3 +39,5 @@ Choose **Pumping Station** or **Freight Depot** and a weapon under **Fresh run**
 Choose **Campaign** under **Mode** to play ten-wave versions of all three maps. Start with Salvage Yard, a Starter Pistol or Rapid Carbine, and Easy, Normal or Hard. Map clears unlock the next map and weapon. See the [Phase 07D report](docs/phase-reports/07d-campaign-and-difficulty.md).
 
 Clear all three campaign maps to unlock **Endless**. Campaign clears and endless best waves are saved on the current browser. Reload starts fresh gameplay with saved unlocks. Use **Reset progress** in the campaign selector to erase DeadZone progression after confirmation. [Phase 07E report](docs/phase-reports/07e-endless-mode-and-persistence.md).
+
+For integrated gameplay evidence and a developer playtesting checklist, see the [Phase 07F report](docs/phase-reports/07f-integration-and-verification.md).

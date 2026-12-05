@@ -15,3 +15,5 @@ Each phase requires explicit authorization. Codex implements and verifies approv
 | 08 UI, UX and original assets | 06–07 | DOM focus, audio activation, asset export | Codex finishes menus, feedback, audio, settings and art. Navigate play-to-results, verify settings after reload and trace each shipped asset. |
 | 09 Testing and optimization | 07–08 | Profiling, reproducible scenarios | Codex runs regression and device matrix, profiles worst-case encounters and verifies fixes. Meet agreed performance thresholds and close release-blocking defects. |
 | 10 Release and submission | 09 | Build verification, rights and attribution | Codex builds from a clean checkout, plays release candidate and audits source, history, disclosures and rights. **Production release:** developer signs off on playable package and evidence. External submission requires authorization. |
+
+Phase 07 integration evidence and carried-forward work are recorded in the [Phase 07F report](../phase-reports/07f-integration-and-verification.md). Hosted CI follows separate publication authorization.

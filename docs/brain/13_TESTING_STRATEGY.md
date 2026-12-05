@@ -21,3 +21,5 @@ Boss acceptance includes flood fills at every content radius, command-driven pre
 Campaign verification includes all three ten-wave Normal clears through real commands, representative Easy and Hard gameplay, spawn timing and damage scaling assertions, progression isolation, and one terminal event per attempt. See the [Phase 07D report](../phase-reports/07d-campaign-and-difficulty.md).
 
 Endless acceptance distinguishes actual command-driven play beyond wave ten from synthetic long-run lifecycle stress. Browser recovery evidence covers earned unlocks, best-wave reload, reset and unavailable storage. See the [Phase 07E report](../phase-reports/07e-endless-mode-and-persistence.md).
+
+Phase 07F verifies all six additional Easy and Hard campaign clears, the five outstanding boss loadouts, and the three Endless milestones. It reports actual gameplay separately from fixture-driven storage checks and synthetic rendering workloads. See the [Phase 07F report](../phase-reports/07f-integration-and-verification.md).
