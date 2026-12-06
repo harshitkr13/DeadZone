@@ -1,10 +1,13 @@
 import { expect, it, vi } from "vitest";
 import { GameRuntime } from "../../src/core/gameRuntime";
 
-function fixture() {
+function fixture(
+  outcome?: ConstructorParameters<typeof GameRuntime>[0]["outcome"],
+) {
   const pending = new Map<number, (time: number) => void>();
   let id = 0;
   const ports = {
+    outcome,
     scheduler: {
       request: vi.fn((frame: (time: number) => void) => {
         pending.set(++id, frame);
@@ -265,4 +268,29 @@ it("holds authoritative position across context loss and skips inactive time", (
     stamina: 100,
     sprinting: false,
   });
+});
+
+it("delivers a terminal outcome once per attempt and ignores a retired frame", () => {
+  const outcome = vi.fn();
+  const { game, pending, frame } = fixture(outcome);
+  game.start(() => {});
+  let tick = 0;
+  const playUntilDefeat = () => {
+    for (let i = 0; i < 1300 && game.player.health > 0; i++)
+      frame((tick++ * 1000) / 60);
+    expect(game.player.run.state).toBe("defeat");
+  };
+  playUntilDefeat();
+  for (let i = 0; i < 10; i++) frame((tick++ * 1000) / 60);
+  expect(outcome).toHaveBeenCalledTimes(1);
+  expect(outcome).toHaveBeenLastCalledWith(
+    expect.objectContaining({ outcome: "defeat", completedWaves: 0 }),
+  );
+  const retired = [...pending.values()][0];
+  game.restart();
+  retired((tick * 1000) / 60);
+  expect(outcome).toHaveBeenCalledTimes(1);
+  playUntilDefeat();
+  expect(outcome).toHaveBeenCalledTimes(2);
+  expect(outcome.mock.calls[0][0]).not.toBe(outcome.mock.calls[1][0]);
 });

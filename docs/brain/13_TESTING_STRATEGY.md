@@ -13,3 +13,13 @@ Phase 04 verifies combat rules in pure simulation tests and click-time aim in ev
 Phase 05 pairs deterministic navigation, evasion and damage-boundary assertions with browser input, viewport, lifecycle and short frame-time checks. See the [verification record](../phase-reports/05-enemy-ai.md).
 
 The survival suite drives three waves through normal simulation commands, including proximity collection, a paid upgrade and restart. It also checks target ties, blocked spawn retries, pending-spawn transitions, actor clearance and search fairness. Browser verification uses real game controls with controlled timestamps. See the [Phase 06 report](../phase-reports/06-survival-mvp.md).
+
+Use fixed-step tests for automatic fire, spread order, projectile sweeps and hostile ownership, charge direction and collision, and a complete mixed preview. Browser checks cover the fresh-run selector, each weapon and context recovery with active projectiles.
+
+Boss acceptance includes flood fills at every content radius, command-driven preview victories, mixed-owner pool saturation, both desktop browsers and matching resource measurements across map changes. See the [Phase 07C report](../phase-reports/07c-maps-and-boss-encounters.md).
+
+Campaign verification includes all three ten-wave Normal clears through real commands, representative Easy and Hard gameplay, spawn timing and damage scaling assertions, progression isolation, and one terminal event per attempt. See the [Phase 07D report](../phase-reports/07d-campaign-and-difficulty.md).
+
+Endless acceptance distinguishes actual command-driven play beyond wave ten from synthetic long-run lifecycle stress. Browser recovery evidence covers earned unlocks, best-wave reload, reset and unavailable storage. See the [Phase 07E report](../phase-reports/07e-endless-mode-and-persistence.md).
+
+Phase 07F verifies all six additional Easy and Hard campaign clears, the five outstanding boss loadouts, and the three Endless milestones. It reports actual gameplay separately from fixture-driven storage checks and synthetic rendering workloads. See the [Phase 07F report](../phase-reports/07f-integration-and-verification.md).

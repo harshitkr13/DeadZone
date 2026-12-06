@@ -19,3 +19,13 @@ Phase 04 engineering evidence is recorded in the [combat report](../phase-report
 Phase 05 review covers one collision-safe Pursuer, bounded route search and retry, avoidable contact attacks, hitscan elimination, defeat and restart. The [implementation report](../phase-reports/05-enemy-ai.md) records evidence and remaining limits.
 
 Survival MVP evidence must include a three-wave run with actual purchases and victory, a defeat and clean restart, safe multi-enemy navigation, and documented final-wave measurements. See the [Phase 06 report](../phase-reports/06-survival-mvp.md).
+
+Phase 07B evidence includes the original three-wave MVP, a mixed three-wave preview with five archetypes, four weapons exercised through browser input, and bounded projectiles, navigation and feedback.
+
+Phase 07C review evidence covers both playable boss previews through victory, every weapon against both boss colliders, warning timing, WebGL recovery and map-specific clearance. See the [Phase 07C report](../phase-reports/07c-maps-and-boss-encounters.md).
+
+Phase 07D evidence covers three sequential map clears, session unlocks, three effective difficulties, preview isolation, and reset of the current encounter without loss of session progression. See the [Phase 07D report](../phase-reports/07d-campaign-and-difficulty.md).
+
+Phase 07E requires validated reload recovery, continued play beyond endless wave ten, authoritative best-wave checkpoints and bounded active wave memory. See the [Phase 07E report](../phase-reports/07e-endless-mode-and-persistence.md).
+
+Phase 07F collects integrated evidence for campaign difficulties, boss loadouts, Endless milestones, persistent progression, browser lifecycle and bounded rendering. See the [Phase 07F report](../phase-reports/07f-integration-and-verification.md).

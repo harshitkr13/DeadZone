@@ -89,3 +89,42 @@ body {
   background: #171a1e;
   padding: 0.6rem;
 }
+
+.run-selection {
+  position: absolute;
+  z-index: 1;
+  top: 1rem;
+  right: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  max-width: calc(100% - 2rem);
+  padding: 0.4rem;
+  background: #171a1e;
+}
+.run-selection select,
+.run-selection button {
+  font: inherit;
+}
+@media (max-width: 580px) {
+  .run-selection {
+    top: 3.75rem;
+  }
+}
+
+.campaign-progress:not([hidden]) {
+  flex-basis: 100%;
+  text-align: right;
+  font-size: 0.8rem;
+}
+
+.run-selection:has(.campaign-progress:not([hidden])) {
+  max-width: calc(100% - 20rem);
+}
+@media (max-width: 760px) {
+  .run-selection:has(.campaign-progress:not([hidden])) {
+    top: 3.75rem;
+    max-width: calc(100% - 2rem);
+  }
+}

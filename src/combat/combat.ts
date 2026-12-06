@@ -1,29 +1,18 @@
-import { yard, type Point } from "../world/salvageYard";
+import type { Projectiles } from "./projectiles";
+import type { Point } from "../world/salvageYard";
+import {
+  mvpRun,
+  starterPistol,
+  type WeaponDefinition,
+  type MapDefinition,
+} from "../content/runConfiguration";
 
-export const weapon = Object.freeze({
-  name: "Starter Pistol",
-  damage: 25,
-  capacity: 12,
-  reserve: 60,
-  cooldown: 0.25,
-  reload: 1.5,
-  range: 25,
-  cost: 1,
-});
+export const weapon = starterPistol;
 export interface Damageable extends Point {
   id: string;
   radius: number;
   health: number;
 }
-if (
-  ![weapon.damage, weapon.capacity, weapon.reserve, weapon.cost].every(
-    (n) => Number.isSafeInteger(n) && n > 0,
-  ) ||
-  ![weapon.cooldown, weapon.reload, weapon.range].every(
-    (n) => Number.isFinite(n) && n > 0,
-  )
-)
-  throw Error("Invalid combat configuration");
 function interval(origin: number, direction: number, min: number, max: number) {
   if (direction === 0)
     return origin < min || origin > max
@@ -38,9 +27,10 @@ export function coverDistance(
   x: number,
   z: number,
   distance: number,
+  map: MapDefinition = mvpRun.map,
 ) {
   let closest = Infinity;
-  for (const s of yard.solids) {
+  for (const s of map.solids) {
     const [ax, bx] = interval(
         origin.x,
         x,
@@ -60,6 +50,8 @@ export function resolveShot(
   origin: Point,
   aim: Point,
   targets: Damageable | Damageable[],
+  map: MapDefinition = mvpRun.map,
+  definition: Pick<WeaponDefinition, "range"> = weapon,
 ) {
   const dx = aim.x - origin.x,
     dz = aim.z - origin.z,
@@ -67,9 +59,9 @@ export function resolveShot(
   if (!Number.isFinite(length) || length < 1e-7) return;
   const x = dx / length,
     z = dz / length;
-  const [, exitX] = interval(origin.x, x, -yard.half, yard.half),
-    [, exitZ] = interval(origin.z, z, -yard.half, yard.half);
-  let distance = Math.min(weapon.range, exitX, exitZ);
+  const [, exitX] = interval(origin.x, x, -map.half, map.half),
+    [, exitZ] = interval(origin.z, z, -map.half, map.half);
+  let distance = Math.min(definition.range, exitX, exitZ);
   let kind: "miss" | "cover" | "target" = "miss";
   let targetId: string | undefined;
   for (const target of Array.isArray(targets) ? targets : [targets]) {
@@ -98,7 +90,7 @@ export function resolveShot(
       }
     }
   }
-  const cover = coverDistance(origin, x, z, distance);
+  const cover = coverDistance(origin, x, z, distance, map);
   if (Number.isFinite(cover)) {
     distance = cover;
     kind = "cover";
@@ -116,20 +108,28 @@ export function resolveShot(
   });
 }
 type Hit = NonNullable<ReturnType<typeof resolveShot>>;
+type Impact = Readonly<Hit & { damage: number; eliminated: boolean }>;
+type Shot = Readonly<Impact & { id: number; impacts: readonly Impact[] }>;
 export class Combat {
-  #mag: number = weapon.capacity;
-  #reserve: number = weapon.reserve;
+  #mag: number;
+  #reserve: number;
   readonly targets: Damageable[];
-  constructor(target: Damageable | Damageable[]) {
+  constructor(
+    target: Damageable | Damageable[],
+    readonly definition: WeaponDefinition = weapon,
+    private readonly map: MapDefinition = mvpRun.map,
+    private readonly projectiles?: Projectiles,
+  ) {
+    this.#mag = definition.capacity;
+    this.#reserve = definition.reserve;
     this.targets = Array.isArray(target) ? target : [target];
   }
   #cooldown = 0;
   #reload = 0;
   #serial = 0;
   #flash = 0;
-  #shot?: Readonly<
-    Hit & { id: number; damage: number; eliminated: boolean; targetId?: string }
-  >;
+  #shot?: Shot;
+  #feedback: { shot: Shot; seconds: number }[] = [];
   get state() {
     return {
       magazine: this.#mag,
@@ -139,53 +139,140 @@ export class Combat {
       reload: this.#reload,
       flash: this.#flash,
       shot: this.#shot,
+      feedback: this.#feedback.map((entry) => entry.shot),
     };
   }
   supply(rounds: number) {
     if (!Number.isSafeInteger(rounds) || rounds <= 0) return false;
     const before = this.#reserve;
-    this.#reserve = Math.min(120, before + rounds);
+    this.#reserve = Math.min(this.definition.reserveCapacity, before + rounds);
     return this.#reserve > before;
+  }
+  clearShotFeedback() {
+    this.#shot = undefined;
+    this.#clearFlash();
+  }
+  #clearFlash() {
+    this.#flash = 0;
+    this.#feedback.length = 0;
   }
   cancelTransientEffects() {
     this.#reload = 0;
-    this.#flash = 0;
+    this.#clearFlash();
   }
   step(
     dt: number,
     origin: Point,
     fire?: Point,
     reload = false,
-    damagePerShot: number = weapon.damage,
+    damagePerShot: number = this.definition.damage,
   ) {
     const advance = (v: number) => (v - dt < 1e-9 ? 0 : v - dt);
     this.#flash = advance(this.#flash);
+    for (const entry of this.#feedback) entry.seconds = advance(entry.seconds);
+    while (this.#feedback.length && !this.#feedback[0].seconds)
+      this.#feedback.shift();
     this.#cooldown = advance(this.#cooldown);
     if (this.#reload > 0) {
       this.#reload = advance(this.#reload);
       if (!this.#reload) {
-        const count = Math.min(weapon.capacity - this.#mag, this.#reserve);
+        const count = Math.min(
+          this.definition.capacity - this.#mag,
+          this.#reserve,
+        );
         this.#mag += count;
         this.#reserve -= count;
       }
     }
-    if (reload && this.#mag < weapon.capacity && this.#reserve && !this.#reload)
-      this.#reload = weapon.reload;
-    if (!fire || this.#reload || this.#cooldown || this.#mag < weapon.cost)
+    if (
+      reload &&
+      this.#mag < this.definition.capacity &&
+      this.#reserve &&
+      !this.#reload
+    )
+      this.#reload = this.definition.reload;
+    if (
+      !fire ||
+      this.#reload ||
+      this.#cooldown ||
+      this.#mag < this.definition.cost
+    )
       return;
-    const hit = resolveShot(origin, fire, this.targets);
-    if (!hit) return;
-    this.#mag -= weapon.cost;
-    this.#cooldown = weapon.cooldown;
-    this.#flash = 0.12;
-    const target = this.targets.find((t) => t.id === hit.targetId);
-    const damage = target ? Math.min(target.health, damagePerShot) : 0;
-    if (target) target.health -= damage;
+    const { firing, spread, range, projectileSpeed } = this.definition;
+    let primary = resolveShot(
+      origin,
+      fire,
+      firing === "projectile" ? [] : this.targets,
+      this.map,
+      this.definition,
+    );
+    if (!primary) return;
+    const impacts: Impact[] = [];
+    if (firing === "projectile") {
+      if (
+        !this.projectiles?.launch(origin, primary, {
+          owner: "player",
+          source: "player",
+          speed: projectileSpeed!,
+          remaining: range,
+          damage: damagePerShot,
+        })
+      )
+        return;
+      primary = Object.freeze({
+        ...primary,
+        endX: origin.x,
+        endZ: origin.z,
+        kind: "miss",
+        targetId: undefined,
+      });
+    } else {
+      // Resolve the volley against pre-shot health, then apply in ray order.
+      const hits = spread
+        ? Array.from({ length: spread.rays }, (_, index) => {
+            const angle =
+              ((index / (spread.rays - 1) - 0.5) * spread.degrees * Math.PI) /
+              180;
+            const { dx, dz } = primary!;
+            return resolveShot(
+              origin,
+              {
+                x: origin.x + dx * Math.cos(angle) - dz * Math.sin(angle),
+                z: origin.z + dx * Math.sin(angle) + dz * Math.cos(angle),
+              },
+              this.targets,
+              this.map,
+              this.definition,
+            )!;
+          })
+        : [primary];
+      for (const hit of hits) {
+        const target =
+          hit.targetId === undefined
+            ? undefined
+            : this.targets.find((t) => t.id === hit.targetId);
+        const damage = target ? Math.min(target.health, damagePerShot) : 0;
+        if (target) target.health -= damage;
+        impacts.push(
+          Object.freeze({
+            ...hit,
+            damage,
+            eliminated: damage > 0 && target?.health === 0,
+          }),
+        );
+      }
+    }
+    this.#mag -= this.definition.cost;
+    this.#cooldown = this.definition.cooldown;
+    this.#flash = this.definition.flashSeconds;
     this.#shot = Object.freeze({
-      ...hit,
+      ...(impacts.find((hit) => hit.eliminated) ??
+        impacts.find((hit) => hit.damage > 0) ??
+        impacts[0] ?? { ...primary, damage: 0, eliminated: false }),
       id: ++this.#serial,
-      damage,
-      eliminated: damage > 0 && target?.health === 0,
+      impacts: Object.freeze(impacts),
     });
+    this.#feedback.push({ shot: this.#shot, seconds: this.#flash });
+    if (this.#feedback.length > 5) this.#feedback.shift();
   }
 }

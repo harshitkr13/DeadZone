@@ -1,7 +1,9 @@
+import { mvpRun, type RunConfiguration } from "../content/runConfiguration";
 import { FixedStepClock } from "./fixedStepClock";
 import {
   type Command,
   type Player,
+  type RunOutcome,
   PlayerWorldSimulation,
 } from "../simulation/playerWorldSimulation";
 
@@ -17,6 +19,7 @@ interface RuntimePorts {
   scheduler: FrameScheduler;
   draw(player: Player, elapsed: number, reset: boolean): void;
   command?(): Command;
+  outcome?(result: RunOutcome): void;
   publish(game: GameRuntime): void;
   clearInput(): void;
   endInputStep(): void;
@@ -26,7 +29,7 @@ interface RuntimePorts {
 
 export class GameRuntime {
   #clock = new FixedStepClock();
-  #simulation = new PlayerWorldSimulation(this.#clock.stepSeconds);
+  #simulation: PlayerWorldSimulation;
   #state: GameState = "initializing";
   #frame: number | undefined;
   #generation = 0;
@@ -40,7 +43,15 @@ export class GameRuntime {
   #frameMs: number | null = null;
   #released = false;
 
-  constructor(private readonly ports: RuntimePorts) {}
+  constructor(
+    private readonly ports: RuntimePorts,
+    configuration: RunConfiguration = mvpRun,
+  ) {
+    this.#simulation = new PlayerWorldSimulation(
+      this.#clock.stepSeconds,
+      configuration,
+    );
+  }
 
   get state() {
     return this.#state;
@@ -209,6 +220,11 @@ export class GameRuntime {
       for (let i = 0; i < updates; i++) {
         this.#simulation.step(this.ports.command?.());
         this.ports.endInputStep();
+        if (generation !== this.#generation) return;
+        if (this.ports.outcome) {
+          const outcome = this.#simulation.takeOutcome();
+          if (outcome) this.ports.outcome(outcome);
+        }
         if (generation !== this.#generation) return;
       }
       this.ports.draw(

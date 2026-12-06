@@ -31,3 +31,13 @@ Open the local URL printed by Vite. Chrome is the primary development browser. E
 Use the diagnostic panel to pause, resume or restart. Escape toggles pause outside interactive controls. The runtime pauses when the window loses focus, the tab becomes hidden or WebGL is lost. Resume explicitly once the tab is visible and WebGL is ready.
 
 See the [Phase 02 report](docs/phase-reports/02-core-game-engine.md) for timing, input and verification. The [Phase 01 report](docs/phase-reports/01-technical-foundation.md) records the rendering baseline.
+
+Choose **Original MVP** for the Pursuer-only run. Use **Fresh run** to select one of four weapons for the mixed-enemy preview, then choose **Start fresh run**. Hold primary fire for the Rapid Carbine. The other weapons fire on a press. Restart keeps the active run and weapon selection. [Phase 07B report](docs/phase-reports/07b-weapons-and-enemy-expansion.md)
+
+Choose **Pumping Station** or **Freight Depot** and a weapon under **Fresh run** to play a three-wave boss preview. Restart keeps your selection. The original Salvage Yard MVP remains the default. [Maps, boss mechanics and verification](docs/phase-reports/07c-maps-and-boss-encounters.md).
+
+Choose **Campaign** under **Mode** to play ten-wave versions of all three maps. Start with Salvage Yard, a Starter Pistol or Rapid Carbine, and Easy, Normal or Hard. Map clears unlock the next map and weapon. See the [Phase 07D report](docs/phase-reports/07d-campaign-and-difficulty.md).
+
+Clear all three campaign maps to unlock **Endless**. Campaign clears and endless best waves are saved on the current browser. Reload starts fresh gameplay with saved unlocks. Use **Reset progress** in the campaign selector to erase DeadZone progression after confirmation. [Phase 07E report](docs/phase-reports/07e-endless-mode-and-persistence.md).
+
+For integrated gameplay evidence and a developer playtesting checklist, see the [Phase 07F report](docs/phase-reports/07f-integration-and-verification.md).

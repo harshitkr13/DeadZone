@@ -23,3 +23,13 @@ Combat belongs to the fixed-step player simulation. Input captures a ground poin
 PlayerWorldSimulation owns one Pursuer and supplies its damageable state to combat. NavigationGrid derives static clearance from the shared yard. Enemy decisions run on the player fixed step. Scene and HUD consume snapshots.
 
 SurvivalEncounter owns the wave, stable enemy IDs, spawn countdown, scheduling cursor, supplies and pickups. PlayerWorldSimulation applies commands, advances weapon and actor state, then resolves rewards and terminal transitions. Rendering reuses six enemy meshes keyed by live wave IDs and twelve pickup slots.
+
+Phase 07A constructs one validated RunConfiguration before mounting the game. The simulation, combat, navigation, renderer and HUD receive the same selected layout and definitions. Restart replaces mutable run state and retains the configuration, navigation grids and scene pools. See the [Phase 07A report](../phase-reports/07a-configurable-gameplay-architecture.md).
+
+Phase 07B adds bounded, simulation-owned projectiles and multi-impact feedback. The fixed tick resolves player commands, advances existing projectiles, updates enemies, then adjudicates drops and outcomes. Newly launched enemy projectiles move on the following tick.
+
+Each industrial preview resolves a separate run configuration. The encounter owns entry warnings, the enemy owns attack selection and timers, and the existing projectile pool atomically reserves complete patterns. See the [Phase 07C report](../phase-reports/07c-maps-and-boss-encounters.md).
+
+Phase 07D assembles validated effective run configurations before mounting. A page-owned session accepts immutable campaign outcomes once per attempt. The fixed-step runtime delivers terminal results and the HUD renders state without issuing progression updates. See the [Phase 07D report](../phase-reports/07d-campaign-and-difficulty.md).
+
+Endless holds a current validated wave and shares map navigation profiles across transitions. The runtime delivers immutable claimed checkpoints. A separate storage adapter owns version validation and writes only improved records. See the [Phase 07E report](../phase-reports/07e-endless-mode-and-persistence.md).
