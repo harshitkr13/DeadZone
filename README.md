@@ -2,7 +2,7 @@
 
 DeadZone is a planned single-player, isometric 3D survival game for the browser. Players fight waves, collect resources between encounters and choose upgrades to survive the next wave.
 
-**Project status** — The local [survival MVP](docs/phase-reports/06-survival-mvp.md) opens in wave one of three. Move with WASD, sprint with Shift, aim and click to fire, and press R to reload. With all ammunition exhausted, R draws six emergency reserve rounds and starts a reload. Walk over green supply markers, spend supplies between waves and choose Start next wave. The shop also accepts 1 for ammunition, 2 for health, 3 for damage, and N to continue. Restart begins a fresh run.
+**Project status** — The [production interface](docs/phase-reports/08a-production-ui-and-settings.md) opens on the title screen. Choose Play, Campaign, a site, difficulty and weapon. Move with WASD, sprint with Shift, aim with the mouse, fire with primary click and reload with R. Collect supplies and spend them between waves. Campaign clears unlock more sites, weapons and Endless mode.
 
 Start with the [project brain](docs/brain/brain.md) for scope and design, the [roadmap](docs/brain/15_DEVELOPMENT_ROADMAP.md) for delivery order and [AGENTS.md](AGENTS.md) for collaboration rules. Codex implements approved phases. The developer reviews decisions and authorizes phase transitions and Git operations.
 
@@ -28,16 +28,10 @@ Open the local URL printed by Vite. Chrome is the primary development browser. E
 | `npm run build` | Build the site into `dist/`. |
 | `npm run preview` | Serve the production build locally. |
 
-Use the diagnostic panel to pause, resume or restart. Escape toggles pause outside interactive controls. The runtime pauses when the window loses focus, the tab becomes hidden or WebGL is lost. Resume explicitly once the tab is visible and WebGL is ready.
+Use Escape or Pause during play. Resume, change settings, restart or return to the title from the pause menu. The runtime pauses when the window loses focus, the tab becomes hidden or WebGL is lost. Resume explicitly once the tab is visible and WebGL is ready.
 
 See the [Phase 02 report](docs/phase-reports/02-core-game-engine.md) for timing, input and verification. The [Phase 01 report](docs/phase-reports/01-technical-foundation.md) records the rendering baseline.
 
-Choose **Original MVP** for the Pursuer-only run. Use **Fresh run** to select one of four weapons for the mixed-enemy preview, then choose **Start fresh run**. Hold primary fire for the Rapid Carbine. The other weapons fire on a press. Restart keeps the active run and weapon selection. [Phase 07B report](docs/phase-reports/07b-weapons-and-enemy-expansion.md)
-
-Choose **Pumping Station** or **Freight Depot** and a weapon under **Fresh run** to play a three-wave boss preview. Restart keeps your selection. The original Salvage Yard MVP remains the default. [Maps, boss mechanics and verification](docs/phase-reports/07c-maps-and-boss-encounters.md).
-
-Choose **Campaign** under **Mode** to play ten-wave versions of all three maps. Start with Salvage Yard, a Starter Pistol or Rapid Carbine, and Easy, Normal or Hard. Map clears unlock the next map and weapon. See the [Phase 07D report](docs/phase-reports/07d-campaign-and-difficulty.md).
-
-Clear all three campaign maps to unlock **Endless**. Campaign clears and endless best waves are saved on the current browser. Reload starts fresh gameplay with saved unlocks. Use **Reset progress** in the campaign selector to erase DeadZone progression after confirmation. [Phase 07E report](docs/phase-reports/07e-endless-mode-and-persistence.md).
+The development server also exposes the original diagnostics and scenario selectors at `/?preview`. See the [weapon](docs/phase-reports/07b-weapons-and-enemy-expansion.md), [boss](docs/phase-reports/07c-maps-and-boss-encounters.md), [campaign](docs/phase-reports/07d-campaign-and-difficulty.md) and [persistence](docs/phase-reports/07e-endless-mode-and-persistence.md) reports for details. Settings and progression are local to this browser. Reset progress is available in mode selection.
 
 For integrated gameplay evidence and a developer playtesting checklist, see the [Phase 07F report](docs/phase-reports/07f-integration-and-verification.md).

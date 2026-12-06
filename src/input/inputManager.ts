@@ -10,6 +10,7 @@ export function createInputManager(
     x: number;
     y: number;
   }) => { x: number; z: number } | undefined,
+  acceptsInput: () => boolean = () => true,
 ) {
   const events = new AbortController();
   const options = { signal: events.signal };
@@ -28,6 +29,7 @@ export function createInputManager(
   }
 
   function handleKeyDown(event: Event) {
+    if (!acceptsInput()) return;
     const key = event as KeyboardEvent;
     const target = key.target as HTMLElement | null;
     if (
@@ -48,11 +50,14 @@ export function createInputManager(
     )
       return;
     held.add(key.code);
-    if (key.code === "Escape") onEscape();
-    else pressed.add(key.code);
+    if (key.code === "Escape") {
+      key.preventDefault();
+      onEscape();
+    } else pressed.add(key.code);
   }
 
   function trackPointer(event: Event) {
+    if (!acceptsInput()) return;
     const input = event as PointerEvent;
     if (
       !input.isPrimary ||

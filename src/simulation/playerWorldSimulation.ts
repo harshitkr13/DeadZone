@@ -140,6 +140,10 @@ export class PlayerWorldSimulation {
       this.#projectiles,
     );
   }
+  get encounterState() {
+    return this.#run.state;
+  }
+
   get player(): Player {
     return {
       ...this.#player,

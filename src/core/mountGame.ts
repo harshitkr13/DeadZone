@@ -12,6 +12,8 @@ export function mountGame(
   host: HTMLElement,
   configuration: RunConfiguration = mvpRun,
   onOutcome?: (result: RunOutcome) => void,
+  presentation: typeof createDiagnostics = createDiagnostics,
+  acceptsInput?: () => boolean,
 ) {
   if (!(configuration instanceof RunConfiguration))
     throw new TypeError("Expected a validated run configuration");
@@ -37,10 +39,16 @@ export function mountGame(
       draw: (player, elapsed, reset) => {
         scene?.draw(player, elapsed, reset);
         diagnostics?.updateCombat(player);
+        if (acceptsInput && !acceptsInput()) input?.clear();
       },
-      command: () => {
+      command: (encounter) => {
         const held = (code: string) => Number(input?.isHeld(code) ?? false);
         const click = queuedShop.shift();
+        // Catch-up frames may enter intermission before the next HUD draw.
+        if (acceptsInput && (encounter !== "active" || !acceptsInput())) {
+          input?.clear();
+          return { right: 0, forward: 0, sprint: false, shop: click };
+        }
         const pointer = input?.pointer();
         const automaticAim =
           configuration.weapon.firing === "auto-hitscan" &&
@@ -123,7 +131,7 @@ export function mountGame(
   mounted.set(host, dispose);
   if (import.meta.env.DEV) debugWindow.render_game_to_text = readState;
   game.start(() => {
-    diagnostics = createDiagnostics(
+    diagnostics = presentation(
       host,
       {
         shop: (item) => {
@@ -155,11 +163,22 @@ export function mountGame(
       window,
       () => game.togglePause(),
       (p) => (game.state === "running" ? scene?.aim(p) : undefined),
+      acceptsInput,
     );
     game.setHidden(document.hidden);
     document.addEventListener(
       "visibilitychange",
       () => game.setHidden(document.hidden),
+      options,
+    );
+    let locked = document.pointerLockElement === scene.canvas;
+    document.addEventListener(
+      "pointerlockchange",
+      () => {
+        const next = document.pointerLockElement === scene?.canvas;
+        if (locked && !next) game.pause();
+        locked = next;
+      },
       options,
     );
     window.addEventListener("blur", () => game.pause(), options);

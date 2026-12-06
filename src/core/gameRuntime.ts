@@ -18,7 +18,7 @@ export interface FrameScheduler {
 interface RuntimePorts {
   scheduler: FrameScheduler;
   draw(player: Player, elapsed: number, reset: boolean): void;
-  command?(): Command;
+  command?(state: Player["run"]["state"]): Command;
   outcome?(result: RunOutcome): void;
   publish(game: GameRuntime): void;
   clearInput(): void;
@@ -218,7 +218,9 @@ export class GameRuntime {
     try {
       const updates = this.#clock.advance(timestamp);
       for (let i = 0; i < updates; i++) {
-        this.#simulation.step(this.ports.command?.());
+        this.#simulation.step(
+          this.ports.command?.(this.#simulation.encounterState),
+        );
         this.ports.endInputStep();
         if (generation !== this.#generation) return;
         if (this.ports.outcome) {

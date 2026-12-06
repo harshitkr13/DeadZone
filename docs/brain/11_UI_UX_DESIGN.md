@@ -5,3 +5,9 @@ Use HTML menus over the Three.js canvas. The production flow covers title, mode,
 HUD priorities are immediate threats, health, stamina, ammo, collected resources and current wave. Use text or shape alongside color for damage, empty ammo and purchase eligibility. Keep aim and enemies visible beneath the HUD. Provide keyboard-operable menus, visible focus and readable labels. Return focus to play when closing an overlay and suppress gameplay input while a menu is active.
 
 Audio begins after a user gesture. Persist volume and mute choices. Verify resize, muted play, focus loss and results-to-restart flow. The initial input target is desktop keyboard and mouse. Touch controls and small-screen gameplay remain future scope decisions.
+
+## Production interface
+
+The default entry opens the title. Play leads through mode and site setup, while the development server retains its preview at `/?preview`. The production HUD reads the runtime snapshot. Intermission purchases enter the fixed-step command queue. Results follow a claimed campaign or Endless outcome. Native dialogs own keyboard focus during menus. Pause, hidden-window and context-loss recovery require deliberate resume.
+
+Reduced interface motion and larger HUD typography persist in the version-one `deadzone.interface.v1` record. A separate reset restores interface defaults. Audio preferences accompany future playback work. [Implementation and verification](../phase-reports/08a-production-ui-and-settings.md).
