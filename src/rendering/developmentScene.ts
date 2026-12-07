@@ -1,3 +1,4 @@
+import { buildOperator, buildBay } from "./assets/referenceAssets";
 import { projectileCapacity } from "../combat/projectiles";
 import {
   AmbientLight,
@@ -76,6 +77,7 @@ export function createDevelopmentScene(
   let radialCue: Group | undefined;
   let shockMarker: Mesh | undefined;
   let muzzle: Mesh;
+  let operator: ReturnType<typeof buildOperator>;
   const actor = new Group();
   const ray = new Raycaster(),
     ground = new Plane(new Vector3(0, 1, 0), 0),
@@ -285,6 +287,7 @@ export function createDevelopmentScene(
     }
     actor.position.set(player.x, 0, player.z);
     actor.rotation.y = player.facing;
+    operator.pose(player.moving, player.sprinting, elapsed, reset);
     const alpha = reset ? 1 : -Math.expm1(-8 * elapsed);
     const limit = map.half - map.cameraInset;
     centerX += (Math.max(-limit, Math.min(limit, player.x)) - centerX) * alpha;
@@ -369,7 +372,13 @@ export function createDevelopmentScene(
           Math.abs(lane) + 0.75 <= map.half
         )
           block(offset, 0.006, lane, 0.08, 0.012, 1.5, stripe);
+    const paint = material(0xffffff);
+    paint.vertexColors = true;
     for (const s of map.solids) {
+      if (map.id === "salvage-yard" && s.id === "receiving") {
+        scene.add(buildBay(s, paint, resources));
+        continue;
+      }
       block(
         s.x,
         s.height / 2,
@@ -405,26 +414,27 @@ export function createDevelopmentScene(
           s.kind === "crate" ? steel : stripe,
         );
     }
-    const body = new CylinderGeometry(0.29, 0.35, 0.78, 8),
-      head = new CylinderGeometry(0.23, 0.24, 0.32, 8);
-    resources.push(body, head);
-    const torso = new Mesh(body, material(0x189995)),
-      helmet = new Mesh(head, stripe);
-    torso.position.y = 0.39;
-    helmet.position.y = 0.94;
-    actor.add(torso, helmet);
-    block(0, 1.12, 0.15, 0.14, 0.05, 0.48, material(0xfaedc9), actor);
+    operator = buildOperator(actor, paint, resources);
     const guns = {
       "rapid-carbine": [0.14, 0.13, 0.68],
       scattergun: [0.24, 0.16, 0.56],
       "pulse-launcher": [0.27, 0.25, 0.54],
     } as Record<string, [number, number, number]>;
     const gun = guns[configuration.weapon.id] ?? [0.16, 0.15, 0.45];
-    block(0, 0.68, 0.38, ...gun, steel, actor);
+    block(0, 0, 0, ...gun, steel, operator.weapon);
     if (configuration.weapon.id === "scattergun")
-      block(0, 0.72, 0.55, 0.28, 0.13, 0.27, concrete, actor);
+      block(0, 0.04, 0.17, 0.28, 0.13, 0.27, concrete, operator.weapon);
     if (configuration.weapon.id === "pulse-launcher")
-      block(0, 0.74, 0.62, 0.22, 0.12, 0.18, material(0x63d7ff), actor);
+      block(
+        0,
+        0.06,
+        0.24,
+        0.22,
+        0.12,
+        0.18,
+        material(0x63d7ff),
+        operator.weapon,
+      );
     const drum = new CylinderGeometry(
       pursuer.radius * 0.65,
       pursuer.radius,
