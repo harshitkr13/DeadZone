@@ -11,3 +11,5 @@ The 40 by 40 yard has a central spawn, adjoining receiving crates, a sorting rai
 Pumping Station uses a 44-unit square with tank and pump aisles. Freight Depot uses a 48-unit square with staggered container rows. Both use six shared entry candidates and a 60-tick visible warning. See the [Phase 07C report](../phase-reports/07c-maps-and-boss-encounters.md).
 
 Campaign order is Salvage Yard, Pumping Station, then Freight Depot. The Warden and Overlord are solo wave-ten finales on their industrial maps. Campaign spawning gives a 60-tick warning on all three maps. See the [Phase 07D report](../phase-reports/07d-campaign-and-difficulty.md).
+
+Phase 08C dresses the existing layouts with original procedural, solid-relative industrial batches. Keep raised details within the authoritative collision envelopes, preserve warning and combat lanes, and use flat markings outside the cover. The Yard uses weathered cargo, the Station uses tanks and pressure equipment, and the Depot uses repeated freight infrastructure. See the [Phase 08C report](../phase-reports/08c-industrial-environments.md).

@@ -1,4 +1,5 @@
-import { buildOperator, buildBay } from "./assets/referenceAssets";
+import { buildEnvironment } from "./assets/industrialEnvironment";
+import { buildOperator } from "./assets/referenceAssets";
 import { projectileCapacity } from "../combat/projectiles";
 import {
   AmbientLight,
@@ -327,10 +328,8 @@ export function createDevelopmentScene(
       resources.push(m);
       return m;
     }
-    const pavement = material(0x596765),
-      stripe = material(0xd5ad58),
+    const stripe = material(0xd5ad58),
       steel = material(0x465963),
-      timber = material(0xae7250),
       concrete = material(0x85928d);
     function block(
       x: number,
@@ -359,61 +358,9 @@ export function createDevelopmentScene(
     }
     if (configuration.waves.some((w) => w.warningTicks))
       spawnMarker = ring(1.15);
-    const size = map.half * 2;
-    block(0, -0.15, 0, size, 0.3, size, pavement);
-    for (const side of [-1, 1]) {
-      block(side * (map.half + 0.1), 0.18, 0, 0.2, 0.36, size, stripe);
-      block(0, 0.18, side * (map.half + 0.1), size, 0.36, 0.2, stripe);
-    }
-    for (let lane = -15; lane <= 15; lane += 5)
-      for (const offset of [-2, 2])
-        if (
-          Math.abs(offset) + 0.04 <= map.half &&
-          Math.abs(lane) + 0.75 <= map.half
-        )
-          block(offset, 0.006, lane, 0.08, 0.012, 1.5, stripe);
     const paint = material(0xffffff);
     paint.vertexColors = true;
-    for (const s of map.solids) {
-      if (map.id === "salvage-yard" && s.id === "receiving") {
-        scene.add(buildBay(s, paint, resources));
-        continue;
-      }
-      block(
-        s.x,
-        s.height / 2,
-        s.z,
-        s.width,
-        s.height,
-        s.depth,
-        s.kind === "crate" ? timber : s.kind === "wall" ? concrete : steel,
-      );
-      if (map.id === "pumping-station" && s.id.endsWith("tank")) {
-        const geometry = new CylinderGeometry(
-          s.width * 0.46,
-          s.width * 0.46,
-          0.7,
-          16,
-        );
-        resources.push(geometry);
-        const cap = new Mesh(geometry, steel);
-        cap.position.set(s.x, s.height + 0.35, s.z);
-        scene.add(cap);
-      }
-      if (map.id === "freight-depot" && s.kind === "wall")
-        for (let z = -s.depth / 2 + 0.4; z < s.depth / 2; z += 0.9)
-          block(s.x, s.height + 0.035, s.z + z, s.width, 0.07, 0.09, steel);
-      for (const side of [-1, 1])
-        block(
-          s.x + side * s.width * 0.32,
-          s.height + 0.012,
-          s.z,
-          0.12,
-          0.024,
-          s.depth,
-          s.kind === "crate" ? steel : stripe,
-        );
-    }
+    scene.add(buildEnvironment(map, paint, resources));
     operator = buildOperator(actor, paint, resources);
     const guns = {
       "rapid-carbine": [0.14, 0.13, 0.68],
