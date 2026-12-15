@@ -12,6 +12,9 @@ export type Resources = { dispose(): void }[];
 export class Shapes {
   private positions: number[] = [];
   private colors: number[] = [];
+  get coordinateCount() {
+    return this.positions.length;
+  }
   part(
     x: number,
     y: number,

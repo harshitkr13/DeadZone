@@ -98,11 +98,12 @@ try {
   );
   await click("Settings");
   await page.getByLabel("Large combat HUD").check();
-  await page.getByLabel("Reduce interface motion").check();
+  await page.getByLabel("Reduce motion").check();
   await snap("settings");
   await page.reload();
   await click("Settings");
   assert(await page.getByLabel("Large combat HUD").isChecked());
+  assert(await page.getByLabel("Reduce motion").isChecked());
   await click("Reset to defaults");
   await click("Back");
   await click("Play");

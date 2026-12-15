@@ -11,3 +11,5 @@ Audio begins after a user gesture. Persist volume and mute choices. Verify resiz
 The default entry opens the title. Play leads through mode and site setup, while the development server retains its preview at `/?preview`. The production HUD reads the runtime snapshot. Intermission purchases enter the fixed-step command queue. Results follow a claimed campaign or Endless outcome. Native dialogs own keyboard focus during menus. Pause, hidden-window and context-loss recovery require deliberate resume.
 
 Reduced interface motion and larger HUD typography persist in the version-one `deadzone.interface.v1` record. A separate reset restores interface defaults. Audio preferences accompany future playback work. [Implementation and verification](../phase-reports/08a-production-ui-and-settings.md).
+
+The saved Reduce motion preference applies to the interface and arena. It suppresses decorative movement, recoil, trails and sparks while retaining static attack cues, projectile bodies, facing, health feedback and a reload posture. Changes apply on the next draw, including after resume or restart.

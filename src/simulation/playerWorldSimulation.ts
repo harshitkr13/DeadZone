@@ -45,6 +45,7 @@ function initial(spawn: Point) {
 }
 export type Player = Readonly<
   ReturnType<typeof initial> & {
+    seconds: number;
     combat: Combat["state"];
     projectiles: Projectiles["snapshots"];
     enemy: Pursuer["snapshot"];
@@ -147,6 +148,7 @@ export class PlayerWorldSimulation {
   get player(): Player {
     return {
       ...this.#player,
+      seconds: this.seconds,
       combat: this.#combat.state,
       projectiles: this.#projectiles.snapshots,
       enemy: this.#run.enemies[0]?.snapshot ?? { ...this.#initialEnemy },

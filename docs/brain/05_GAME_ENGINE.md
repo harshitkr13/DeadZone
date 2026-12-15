@@ -13,3 +13,5 @@ Proposed lifecycle: menu → playing → upgrade break → playing, with pause, 
 Use the browser animation callback for presentation and a fixed simulation interval for gameplay. Accumulate elapsed time, advance bounded steps, then render the latest snapshot. Discard excess backlog after a long suspension. On focus loss pause and clear held inputs. Reset accumulated time on resume.
 
 Within a step, sample intent, decide enemy actions, resolve movement, evaluate attacks, apply damage and pickups, then evaluate wave and terminal conditions. Give defeat priority for a simultaneous final kill and lethal hit (proposed). Dispose listeners, audio voices and scene resources when their owner shuts down. Verify repeated pause, resume and restart cycles.
+
+Phase 08E exposes existing simulation seconds in player snapshots. The renderer takes pose deltas from consecutive snapshots, clears presentation state on restart and consumes feedback by identity. The fixed-step runtime remains the sole gameplay clock. Rendering cannot alter attack timing, navigation, collision or damage.

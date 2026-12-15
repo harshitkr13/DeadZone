@@ -1,3 +1,4 @@
+import { createDetails, createFeedback } from "./presentation";
 import { createEnemyPool } from "./assets/productionEnemies";
 import { mountWeapon } from "./assets/productionWeapons";
 import { buildEnvironment } from "./assets/industrialEnvironment";
@@ -65,7 +66,10 @@ export function createDevelopmentScene(
   let renderer: WebGLRenderer | undefined;
   let observer: ResizeObserver | undefined;
   let enemies: ReturnType<typeof createEnemyPool>;
-  let muzzleOffset: number, muzzleHeight: number;
+  let weaponAsset: ReturnType<typeof mountWeapon>,
+    details: ReturnType<typeof createDetails>;
+  const feedbackState = createFeedback(),
+    heights = new Map<number, number>();
   const pickupBodies: Mesh[] = [];
   const rays: { tracer: Mesh; impact: Mesh }[] = [];
   const bolts: Mesh[] = [];
@@ -147,6 +151,7 @@ export function createDevelopmentScene(
     if (lastWidth && lastHeight)
       renderer?.setViewport(0, 0, lastWidth, lastHeight);
     needsResize = true;
+    renderer?.compile(scene, camera);
     message.remove();
     events.context(true);
   }
@@ -169,7 +174,26 @@ export function createDevelopmentScene(
       needsResize = false;
     }
     const { feedback } = player.combat;
-    enemies.update(player.enemies, reset);
+    const reduced = host.classList.contains("reduce-motion");
+    const motion = feedbackState.update(
+      player,
+      configuration.weapon.id,
+      configuration.weapon.reload,
+      reset,
+      reduced,
+    );
+    enemies.update(player.enemies, reset, player.seconds, motion.dt, reduced);
+    operator.pose(
+      player.moving,
+      player.sprinting,
+      motion.dt,
+      reset,
+      player.seconds,
+      motion.kick,
+      motion.reload,
+      reduced,
+    );
+    weaponAsset.mesh.position.z = -motion.kick * 0.065;
     if (spawnMarker) {
       const warning = player.run.warning;
       spawnMarker.visible = !!warning;
@@ -216,12 +240,25 @@ export function createDevelopmentScene(
         );
         tracer.rotation.y = Math.atan2(hit.dx, hit.dz);
         impact.position.set(hit.endX, 0.68, hit.endZ);
+        impact.scale.setScalar(hit.kind === "target" ? 0.24 : 0.15);
         impact.visible = hit.kind !== "miss";
       }
     for (let i = rayIndex; i < rays.length; i++)
       rays[i].tracer.visible = rays[i].impact.visible = false;
     const shot = feedback.at(-1);
-    muzzle.visible = !!shot;
+    const pitch = operator.weapon.rotation.x;
+    const forward = weaponAsset.muzzle.position.z + weaponAsset.mesh.position.z;
+    const up = weaponAsset.muzzle.position.y;
+    const muzzleOffset =
+      operator.weapon.position.z +
+      forward * Math.cos(pitch) +
+      up * Math.sin(pitch);
+    const muzzleHeight =
+      operator.weapon.position.y +
+      up * Math.cos(pitch) -
+      forward * Math.sin(pitch);
+    muzzle.visible = motion.flash;
+    if (shot) muzzle.rotation.y = Math.atan2(shot.dx, shot.dz);
     if (shot)
       muzzle.position.set(
         shot.x + shot.dx * muzzleOffset,
@@ -232,6 +269,7 @@ export function createDevelopmentScene(
       if (reset || !player.projectiles.some((bolt) => bolt.id === id)) {
         mesh.visible = false;
         boltSlots.delete(id);
+        heights.delete(id);
       }
     }
     for (const bolt of player.projectiles) {
@@ -240,18 +278,28 @@ export function createDevelopmentScene(
         mesh = bolts.find((candidate) => !candidate.visible);
         if (!mesh) break;
         boltSlots.set(bolt.id, mesh);
+        const source = player.enemies.find((e) => e.id === bolt.source);
+        heights.set(
+          bolt.id,
+          bolt.owner === "player"
+            ? muzzleHeight
+            : source?.archetype === "overlord"
+              ? 1.04
+              : 0.65,
+        );
         mesh.visible = true;
         (mesh.material as MeshStandardMaterial).emissive.setHex(
           bolt.owner === "player" ? 0x71dfff : 0xba64ef,
         );
       }
-      mesh.position.set(bolt.x, 0.65, bolt.z);
+      mesh.position.set(bolt.x, heights.get(bolt.id)!, bolt.z);
       mesh.rotation.y = Math.atan2(bolt.dx, bolt.dz);
     }
     actor.position.set(player.x, 0, player.z);
     actor.rotation.y = player.facing;
-    operator.pose(player.moving, player.sprinting, elapsed, reset);
-    const alpha = reset ? 1 : -Math.expm1(-8 * elapsed);
+    details.draw(player, motion, feedbackState.bursts, heights, reduced);
+    const alpha =
+      reset || (reduced && elapsed > 0) ? 1 : -Math.expm1(-8 * elapsed);
     const limit = map.half - map.cameraInset;
     centerX += (Math.max(-limit, Math.min(limit, player.x)) - centerX) * alpha;
     centerZ += (Math.max(-limit, Math.min(limit, player.z)) - centerZ) * alpha;
@@ -321,14 +369,18 @@ export function createDevelopmentScene(
     paint.vertexColors = true;
     scene.add(buildEnvironment(map, paint, resources));
     operator = buildOperator(actor, paint, resources);
-    const weaponAsset = mountWeapon(
+    weaponAsset = mountWeapon(
       configuration.weapon.id,
       operator.weapon,
       paint,
       resources,
     );
-    muzzleOffset = operator.weapon.position.z + weaponAsset.muzzle.position.z;
-    muzzleHeight = operator.weapon.position.y + weaponAsset.muzzle.position.y;
+    details = createDetails(
+      scene,
+      unit,
+      resources,
+      configuration.enemyCapacity,
+    );
     const profiles = configuration.endless
       ? configuration.profiles
       : configuration.waves.flatMap((w) => w.schedule);
@@ -384,6 +436,7 @@ export function createDevelopmentScene(
         : undefined,
     );
     const supplyMaterial = material(0x41e9b7);
+    supplyMaterial.emissive.setHex(0x127a51);
     for (let i = 0; i < configuration.pickupCapacity; i++)
       pickupBodies.push(block(0, 0, 0, 0.34, 0.48, 0.34, supplyMaterial));
     const bright = material(0xffdc84);
@@ -401,7 +454,28 @@ export function createDevelopmentScene(
       tracer.visible = impact.visible = false;
       rays.push({ tracer, impact });
     }
-    muzzle = block(0, 0, 0, 0.12, 0.12, 0.12, bright);
+    const profile = configuration.weapon.id;
+    const width =
+      profile === "scattergun"
+        ? 0.32
+        : profile === "rapid-carbine"
+          ? 0.115
+          : 0.17;
+    const flash = profile === "pulse-launcher" ? material(0xb0faff) : bright;
+    if (flash !== bright) flash.emissive.setHex(0x39dcff);
+    muzzle = block(
+      0,
+      0,
+      0,
+      width,
+      width,
+      profile === "rapid-carbine"
+        ? 0.42
+        : profile === "starter-pistol"
+          ? 0.21
+          : 0.33,
+      flash,
+    );
     muzzle.visible = false;
     if (
       configuration.weapon.firing === "projectile" ||
@@ -413,11 +487,22 @@ export function createDevelopmentScene(
         bolts.push(mesh);
       }
     }
-    const sun = new DirectionalLight(0xfff4de, 2.5);
-    sun.position.set(2, 6, 4);
-    scene.add(actor, new AmbientLight(0xffffff, 0.85), sun);
+    const cool = map.id === "pumping-station",
+      depot = map.id === "freight-depot";
+    const sun = new DirectionalLight(
+      cool ? 0xe3f3ff : depot ? 0xfff2dd : 0xffe6bb,
+      3.2,
+    );
+    sun.position.set(-3, 7, 5);
+    scene.add(
+      actor,
+      new AmbientLight(cool ? 0xc4e1ff : depot ? 0xd1e2fa : 0xe6ecff, 1.08),
+      sun,
+    );
     canvas.addEventListener("webglcontextlost", contextLost);
     canvas.addEventListener("webglcontextrestored", contextRestored);
+    // Prepare hidden projectile and effect variants before the first shot.
+    renderer.compile(scene, camera);
     host.append(canvas);
     observer = new ResizeObserver(resized);
     observer.observe(host);

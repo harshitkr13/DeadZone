@@ -221,7 +221,7 @@ export function startInterface(host: HTMLElement) {
       };
       return i;
     };
-    const motion = checkbox("Reduce interface motion", "reducedMotion"),
+    const motion = checkbox("Reduce motion", "reducedMotion"),
       size = checkbox("Large combat HUD", "largeHud");
     element(
       "p",

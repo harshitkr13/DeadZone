@@ -65,5 +65,5 @@ export function mountWeapon(
   muzzle.position.set(0, muzzleY, muzzleZ);
   reload.position.set(0, -0.055, -0.036);
   socket.add(muzzle, reload);
-  return { muzzle, recoil: socket, reload };
+  return { muzzle, recoil: socket, reload, mesh };
 }

@@ -26,8 +26,9 @@ export function buildOperator(
   trunk.part(0, 1.045, 0.005, 0.285, 0.16, 0.265, 0xc2bba7, 0.69, 0.45);
   trunk.part(0, 1.008, 0.037, 0.31, 0.042, 0.32, pale);
   trunk.part(0, 1.116, 0.015, 0.055, 0.025, 0.17, amber);
-  trunk.mount(root, mat, resources);
-  const hips: Group[] = [];
+  const torso = trunk.mount(root, mat, resources);
+  const hips: Group[] = [],
+    arms: Group[] = [];
   for (const side of [-1, 1]) {
     const hip = new Group();
     hip.name = "hip-" + side;
@@ -44,6 +45,7 @@ export function buildOperator(
     shoulder.name = "shoulder-" + side;
     shoulder.position.set(side * 0.21, 0.758, 0);
     root.add(shoulder);
+    arms.push(shoulder);
     const arm = new Shapes();
     arm.part(side * 0.014, -0.056, 0.012, 0.13, 0.19, 0.15, green);
     arm.part(0, -0.132, 0.082, 0.112, 0.11, 0.19, steel);
@@ -54,15 +56,46 @@ export function buildOperator(
   weapon.name = "weapon-socket";
   weapon.position.set(0, 0.68, 0.38);
   root.add(weapon);
-  let phase = 0;
+  let phase = 0,
+    blend = 0;
   return {
     weapon,
-    pose(moving: boolean, sprinting: boolean, elapsed: number, reset: boolean) {
-      if (reset || !moving) phase = 0;
-      else phase += Math.min(elapsed, 0.1) * (sprinting ? 15 : 10);
-      const angle = Math.sin(phase) * (sprinting ? 0.43 : 0.26);
-      hips[0].rotation.x = angle;
-      hips[1].rotation.x = -angle;
+    pose(
+      moving: boolean,
+      sprinting: boolean,
+      elapsed: number,
+      reset: boolean,
+      time = 0,
+      kick = 0,
+      reload = 0,
+      reduced = false,
+    ) {
+      if (reset || reduced) phase = blend = 0;
+      const dt = reset || reduced ? 0 : Math.min(elapsed, 0.1);
+      blend += (Number(moving) - blend) * -Math.expm1(-18 * dt);
+      if (moving) phase = (phase + dt * (sprinting ? 16 : 10)) % (2 * Math.PI);
+      const stride = Math.sin(phase) * blend,
+        lean = sprinting ? blend * 0.14 : 0;
+      const lift = reduced
+        ? 0
+        : 0.009 * Math.sin(time * 2.8) + 0.022 * Math.abs(stride);
+      torso.position.set(0.025 * stride, lift, -lean * 0.43 - kick * 0.035);
+      torso.rotation.set(lean - kick * 0.06, 0, -stride * 0.042);
+      hips.forEach((hip, i) => {
+        const swing = i ? stride : -stride;
+        hip.rotation.x = swing * (sprinting ? 0.53 : 0.32);
+        hip.position.y = 0.44 + 0.052 * Math.max(0, swing);
+        const arm = arms[i];
+        arm.position.y = 0.758 + lift - kick * 0.025;
+        arm.rotation.x =
+          -swing * 0.12 + reload * (i ? 0.22 : -0.63) - kick * 0.2 + lean;
+        arm.rotation.y = (i ? -1 : 1) * reload * 0.35;
+      });
+      weapon.rotation.set(
+        lean * 0.65 - kick * 0.15 - reload * 0.44,
+        0,
+        reload * 0.57,
+      );
     },
   };
 }

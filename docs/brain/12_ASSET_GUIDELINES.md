@@ -5,3 +5,5 @@ Block out the first map and actors with original procedural primitives with reco
 For Blender assets retain editable project files and identify exported runtime files. For procedural assets retain the generator and parameters. Reuse geometry and materials where practical. Measure scene cost before setting mesh, texture and audio budgets.
 
 Record each asset and supporting evidence in [the asset registry](../ASSET_REGISTRY.md). Include sound effects and UI materials in the review. Log AI involvement if applicable and resolve usage rights before shipping.
+
+Phase 08E keeps the approved procedural silhouettes. Two shared vertex targets per enemy animate stride and articulation. Contact shadows and short-lived effects use scene-owned instanced batches with fixed capacities. See the [animation and effects report](../phase-reports/08e-animation-lighting-effects.md).
