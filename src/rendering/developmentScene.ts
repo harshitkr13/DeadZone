@@ -1,3 +1,5 @@
+import { createEnemyPool } from "./assets/productionEnemies";
+import { mountWeapon } from "./assets/productionWeapons";
 import { buildEnvironment } from "./assets/industrialEnvironment";
 import { buildOperator } from "./assets/referenceAssets";
 import { projectileCapacity } from "../combat/projectiles";
@@ -9,7 +11,6 @@ import {
   Mesh,
   MeshStandardMaterial,
   OrthographicCamera,
-  CylinderGeometry,
   Group,
   RingGeometry,
   Raycaster,
@@ -63,17 +64,12 @@ export function createDevelopmentScene(
 
   let renderer: WebGLRenderer | undefined;
   let observer: ResizeObserver | undefined;
-  const enemyBodies: Mesh[] = [];
-  const slots = new Map<string, Mesh>();
+  let enemies: ReturnType<typeof createEnemyPool>;
+  let muzzleOffset: number, muzzleHeight: number;
   const pickupBodies: Mesh[] = [];
   const rays: { tracer: Mesh; impact: Mesh }[] = [];
   const bolts: Mesh[] = [];
   const boltSlots = new Map<number, Mesh>();
-  const silhouettes = new Map<
-    string,
-    { geometry: BoxGeometry | CylinderGeometry; color: number; height: number }
-  >();
-  const chargeCues = new Map<Mesh, Mesh>();
   let spawnMarker: Mesh | undefined;
   let radialCue: Group | undefined;
   let shockMarker: Mesh | undefined;
@@ -173,12 +169,7 @@ export function createDevelopmentScene(
       needsResize = false;
     }
     const { feedback } = player.combat;
-    for (const [id, body] of slots) {
-      if (!player.enemies.some((e) => e.id === id)) {
-        body.visible = false;
-        slots.delete(id);
-      }
-    }
+    enemies.update(player.enemies, reset);
     if (spawnMarker) {
       const warning = player.run.warning;
       spawnMarker.visible = !!warning;
@@ -187,26 +178,6 @@ export function createDevelopmentScene(
     if (shockMarker) shockMarker.visible = false;
     if (radialCue) radialCue.visible = false;
     player.enemies.forEach((enemy) => {
-      let body = slots.get(enemy.id);
-      if (!body) {
-        body = enemyBodies.find((mesh) => !mesh.visible)!;
-        slots.set(enemy.id, body);
-      }
-      const shape =
-        silhouettes.get(enemy.archetype) ?? silhouettes.get("pursuer")!;
-      body.geometry = shape.geometry;
-      (body.material as MeshStandardMaterial).color.setHex(shape.color);
-      const cue = chargeCues.get(body);
-      if (cue)
-        cue.visible =
-          (enemy.archetype === "charger" ||
-            enemy.attack === "charge" ||
-            enemy.attack === "aimed") &&
-          (enemy.mode === "windup" || enemy.mode === "dash");
-      body.visible = true;
-      body.scale.x = body.scale.z = enemy.radius / pursuer.radius;
-      body.scale.y = (enemy.health > 0 ? 1 : 0.14) * shape.height;
-      if (enemy.attack && enemy.mode === "recovery") body.scale.y *= 0.68;
       if (
         shockMarker &&
         enemy.mode === "windup" &&
@@ -220,15 +191,6 @@ export function createDevelopmentScene(
         radialCue.position.set(enemy.x, 0.05, enemy.z);
         radialCue.rotation.y = enemy.facing;
       }
-      body.position.set(enemy.x, body.scale.y * 0.55, enemy.z);
-      body.rotation.y = enemy.facing;
-      (body.material as MeshStandardMaterial).emissive.setHex(
-        enemy.mode === "windup"
-          ? 0xffaa28
-          : enemy.mode === "dash"
-            ? 0xff5522
-            : 0,
-      );
     });
     pickupBodies.forEach((body, i) => {
       const pickup = player.run.pickups[i];
@@ -262,9 +224,9 @@ export function createDevelopmentScene(
     muzzle.visible = !!shot;
     if (shot)
       muzzle.position.set(
-        shot.x + shot.dx * 0.45,
-        0.68,
-        shot.z + shot.dz * 0.45,
+        shot.x + shot.dx * muzzleOffset,
+        muzzleHeight,
+        shot.z + shot.dz * muzzleOffset,
       );
     for (const [id, mesh] of boltSlots) {
       if (reset || !player.projectiles.some((bolt) => bolt.id === id)) {
@@ -328,9 +290,6 @@ export function createDevelopmentScene(
       resources.push(m);
       return m;
     }
-    const stripe = material(0xd5ad58),
-      steel = material(0x465963),
-      concrete = material(0x85928d);
     function block(
       x: number,
       y: number,
@@ -362,72 +321,24 @@ export function createDevelopmentScene(
     paint.vertexColors = true;
     scene.add(buildEnvironment(map, paint, resources));
     operator = buildOperator(actor, paint, resources);
-    const guns = {
-      "rapid-carbine": [0.14, 0.13, 0.68],
-      scattergun: [0.24, 0.16, 0.56],
-      "pulse-launcher": [0.27, 0.25, 0.54],
-    } as Record<string, [number, number, number]>;
-    const gun = guns[configuration.weapon.id] ?? [0.16, 0.15, 0.45];
-    block(0, 0, 0, ...gun, steel, operator.weapon);
-    if (configuration.weapon.id === "scattergun")
-      block(0, 0.04, 0.17, 0.28, 0.13, 0.27, concrete, operator.weapon);
-    if (configuration.weapon.id === "pulse-launcher")
-      block(
-        0,
-        0.06,
-        0.24,
-        0.22,
-        0.12,
-        0.18,
-        material(0x63d7ff),
-        operator.weapon,
-      );
-    const drum = new CylinderGeometry(
-      pursuer.radius * 0.65,
-      pursuer.radius,
-      1.1,
-      6,
+    const weaponAsset = mountWeapon(
+      configuration.weapon.id,
+      operator.weapon,
+      paint,
+      resources,
     );
-    resources.push(drum);
-    silhouettes.set("pursuer", { geometry: drum, color: 0xf06c53, height: 1 });
+    muzzleOffset = operator.weapon.position.z + weaponAsset.muzzle.position.z;
+    muzzleHeight = operator.weapon.position.y + weaponAsset.muzzle.position.y;
     const profiles = configuration.endless
       ? configuration.profiles
       : configuration.waves.flatMap((w) => w.schedule);
-    const addShape = (
-      id: string,
-      make: () => BoxGeometry | CylinderGeometry,
-      color: number,
-      height: number,
-    ) => {
-      if (!profiles.some((p) => p.definition.id === id)) return;
-      const geometry = make();
-      resources.push(geometry);
-      silhouettes.set(id, { geometry, color, height });
-    };
-    addShape(
-      "rusher",
-      () => new CylinderGeometry(0.05, 0.4, 1.1, 4),
-      0xe4c64f,
-      0.75,
+    const definitions = new Map(
+      profiles.map(({ definition }) => [definition.id, definition.radius]),
     );
-    addShape("brute", () => new BoxGeometry(0.69, 1.1, 0.69), 0x875fce, 1.45);
-    addShape(
-      "spitter",
-      () => new CylinderGeometry(0.37, 0.19, 1.1, 8),
-      0x67b552,
-      1.12,
-    );
-    addShape("charger", () => new BoxGeometry(0.48, 1.1, 0.72), 0xd34893, 0.92);
-    addShape("warden", () => new BoxGeometry(0.8, 1.1, 0.65), 0xc99841, 1.75);
-    addShape(
-      "overlord",
-      () => new CylinderGeometry(0.46, 0.16, 1.1, 5),
-      0x55ace0,
-      1.85,
-    );
+    definitions.set("pursuer", definitions.get("pursuer") ?? pursuer.radius);
     const shock = profiles.find((p) => p.definition.shockwave)?.definition
       .shockwave;
-    if (silhouettes.has("overlord")) {
+    if (definitions.has("overlord")) {
       radialCue = new Group();
       const warningMaterial = material(0xffbf46);
       for (let i = 0; i < 8; i++) {
@@ -449,32 +360,29 @@ export function createDevelopmentScene(
     }
     if (shock) shockMarker = ring(shock.radius);
     const cueMaterial =
-      silhouettes.has("charger") ||
-      silhouettes.has("warden") ||
-      silhouettes.has("overlord")
+      definitions.has("charger") ||
+      definitions.has("warden") ||
+      definitions.has("overlord")
         ? material(0xffa829)
         : undefined;
-    for (let i = 0; i < configuration.enemyCapacity; i++) {
-      const enemyBody = new Mesh(drum, material(0xf06c53));
-      block(0, 0.24, 0.23, 0.32, 0.09, 0.23, stripe, enemyBody);
-      if (cueMaterial) {
-        const cue = block(
-          0,
-          -0.47,
-          1.85,
-          0.1,
-          0.045,
-          3.7,
-          cueMaterial,
-          enemyBody,
-        );
-        cue.visible = false;
-        chargeCues.set(enemyBody, cue);
-      }
-      scene.add(enemyBody);
-      enemyBody.visible = false;
-      enemyBodies.push(enemyBody);
-    }
+    const warningPaint = material(0xffffff),
+      activePaint = material(0xffffff);
+    warningPaint.vertexColors = activePaint.vertexColors = true;
+    warningPaint.emissive.setHex(0x80521a);
+    activePaint.emissive.setHex(0x863620);
+    const roster = new Group();
+    scene.add(roster);
+    enemies = createEnemyPool(
+      configuration.enemyCapacity,
+      definitions,
+      { idle: paint, warning: warningPaint, active: activePaint },
+      roster,
+      resources,
+      cueMaterial
+        ? (parent) =>
+            block(0, 0.045, 1.85, 0.1, 0.045, 3.7, cueMaterial, parent)
+        : undefined,
+    );
     const supplyMaterial = material(0x41e9b7);
     for (let i = 0; i < configuration.pickupCapacity; i++)
       pickupBodies.push(block(0, 0, 0, 0.34, 0.48, 0.34, supplyMaterial));

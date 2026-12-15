@@ -92,12 +92,17 @@ export class Shapes {
       this.colors.push(tint.r, tint.g, tint.b);
     }
   }
-  mount(parent: Object3D, mat: MeshStandardMaterial, resources: Resources) {
+  bake(resources: Resources) {
     const geo = new BufferGeometry();
     resources.push(geo);
     geo.setAttribute("position", new Float32BufferAttribute(this.positions, 3));
     geo.setAttribute("color", new Float32BufferAttribute(this.colors, 3));
     geo.computeVertexNormals();
-    parent.add(new Mesh(geo, mat));
+    return geo;
+  }
+  mount(parent: Object3D, mat: MeshStandardMaterial, resources: Resources) {
+    const mesh = new Mesh(this.bake(resources), mat);
+    parent.add(mesh);
+    return mesh;
   }
 }

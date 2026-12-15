@@ -17,3 +17,5 @@ During a survival run, hitscan selects the nearest live circle before cover reso
 Phase 07B adds automatic hitscan, deterministic five-ray spread and swept direct-hit energy bolts. Spread resolves against pre-shot health and applies impacts in ray order. Already launched bolts survive source elimination until they hit, expire or the active wave ends. See the [Phase 07B report](../phase-reports/07b-weapons-and-enemy-expansion.md).
 
 Committed boss attacks use ordinary fixed steps. Warden contact and shockwave recheck cover and range. Overlord patterns lock facing on windup and launch three or eight swept bolts atomically. See the [Phase 07C report](../phase-reports/07c-maps-and-boss-encounters.md).
+
+Phase 08D places each production weapon at the accepted Operator socket and draws the muzzle flash from the accepted shot direction and presentation anchor. Simulation retains shot and projectile origins, hit resolution and timing. See the [Phase 08D report](../phase-reports/08d-characters-and-weapons.md).
