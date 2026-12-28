@@ -33,3 +33,5 @@ Before measuring the provisional 60 FPS target, document the reference machine. 
 The local [Phase 05 encounter report](../phase-reports/05-enemy-ai.md) records Pursuer behavior, verification and review limits.
 
 Phase 05 is merged. The local [Phase 06 survival implementation](../phase-reports/06-survival-mvp.md) adds three waves, collectible supplies, intermission purchases and run outcomes.
+
+Phases 06 and 07 are merged. Phase 08A through 08F are committed locally. [Phase 08G integration](../phase-reports/08g-production-presentation-integration.md) is implemented in the working tree for final review. Phase 09 has not begun.

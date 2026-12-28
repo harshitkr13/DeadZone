@@ -18,6 +18,11 @@ export const projectileCapacity = 64;
 export class Projectiles {
   #active: Projectile[] = [];
   #serial = 0;
+  readonly impacts: {
+    id: number;
+    kind: "target" | "cover";
+    owner: Projectile["owner"];
+  }[] = [];
 
   constructor(private readonly map: MapDefinition) {}
 
@@ -68,6 +73,7 @@ export class Projectiles {
   }
 
   step(dt: number, targets: Damageable[], player: Damageable) {
+    this.impacts.length = 0;
     let kept = 0;
     for (const p of this.#active) {
       const range = Math.min(p.speed * dt, p.remaining);
@@ -80,6 +86,8 @@ export class Projectiles {
         { range },
       );
       if (!hit) continue;
+      if (hit.kind !== "miss")
+        this.impacts.push({ id: p.id, kind: hit.kind, owner: p.owner });
       if (hit.kind === "target") {
         const target =
           p.owner === "player"

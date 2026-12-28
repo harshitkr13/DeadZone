@@ -45,6 +45,10 @@ function initial(spawn: Point) {
 }
 export type Player = Readonly<
   ReturnType<typeof initial> & {
+    seconds: number;
+    impacts: ReadonlyArray<Readonly<Projectiles["impacts"][number]>>;
+    purchased: boolean;
+    collected: number;
     combat: Combat["state"];
     projectiles: Projectiles["snapshots"];
     enemy: Pursuer["snapshot"];
@@ -54,6 +58,7 @@ export type Player = Readonly<
       wave: number;
       completedWaves: number;
       warning?: Point;
+      warningTicksRemaining: number;
       pending: number;
       currency: number;
       shopMessage: string;
@@ -115,6 +120,8 @@ export class PlayerWorldSimulation {
   #projectiles: Projectiles;
   #delay = 0;
   #exhausted = false;
+  #purchased = false;
+  #collected = 0;
   ticks = 0;
   constructor(
     readonly stepSeconds: number,
@@ -140,9 +147,17 @@ export class PlayerWorldSimulation {
       this.#projectiles,
     );
   }
+  get encounterState() {
+    return this.#run.state;
+  }
+
   get player(): Player {
     return {
       ...this.#player,
+      seconds: this.seconds,
+      impacts: this.#projectiles.impacts.slice(),
+      purchased: this.#purchased,
+      collected: this.#collected,
       combat: this.#combat.state,
       projectiles: this.#projectiles.snapshots,
       enemy: this.#run.enemies[0]?.snapshot ?? { ...this.#initialEnemy },
@@ -152,6 +167,7 @@ export class PlayerWorldSimulation {
         wave: this.#run.wave,
         completedWaves: this.#run.completedWaves,
         warning: this.#run.warning && { ...this.#run.warning },
+        warningTicksRemaining: this.#run.warningTicksRemaining,
         pending: this.#run.pending,
         currency: this.#run.currency,
         shopMessage: this.#run.shopMessage,
@@ -179,10 +195,15 @@ export class PlayerWorldSimulation {
     );
     this.#delay = 0;
     this.#exhausted = false;
+    this.#purchased = false;
+    this.#collected = 0;
     this.ticks = 0;
   }
   step(cmd?: Command) {
     if (this.#player.health <= 0 || this.#run.state === "victory") return;
+    this.#purchased = false;
+    this.#collected = 0;
+    this.#projectiles.impacts.length = 0;
     this.ticks++;
     if (this.configuration.endless && this.ticks === maxRunTicks) {
       this.#player.health = 0;
@@ -255,6 +276,7 @@ export class PlayerWorldSimulation {
         run.damageLevel < economy.damageLevels &&
         run.currency >= economy.damagePrice
       ) {
+        this.#purchased = true;
         run.currency -= economy.damagePrice;
         run.damageLevel++;
         run.shopMessage = "Damage upgraded";
@@ -263,6 +285,7 @@ export class PlayerWorldSimulation {
         p.health < config.health &&
         run.currency >= economy.healPrice
       ) {
+        this.#purchased = true;
         run.currency -= economy.healPrice;
         run.shopMessage = "Health restored";
         p.health = Math.min(config.health, p.health + economy.healAmount);
@@ -271,6 +294,7 @@ export class PlayerWorldSimulation {
         run.currency >= economy.ammoPrice &&
         this.#combat.supply(weapon.resupply?.purchase ?? economy.ammoRounds)
       ) {
+        this.#purchased = true;
         run.currency -= economy.ammoPrice;
         run.shopMessage = "Reserve refilled";
       }
@@ -317,7 +341,9 @@ export class PlayerWorldSimulation {
       0,
       p.health - this.#run.advance(p, config.radius, dt, this.#projectiles),
     );
+    const before = run.currency;
     this.#run.finish(p, p.health);
+    this.#collected = run.currency - before;
     if (run.state !== "active") this.#projectiles.clear();
     if (run.state === "victory" || p.health === 0) {
       p.moving = false;

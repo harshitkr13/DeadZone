@@ -13,3 +13,5 @@ Multiple Pursuers share the static grid. A rotating starting index grants at mos
 Phase 07B adds Rusher and Brute contact profiles, Spitter ranged positioning and energy bolts, and Charger locked windup and dash. Shared radius-compatible A* retains one aggregate search opportunity per fixed tick. The dash stops on contact or an obstructed step.
 
 Warden switches between contact, committed charge and radial shockwave. Overlord repositions at ranged distances and alternates a spread with an eight-way burst. Both share the aggregate navigation budget. See the [Phase 07C report](../phase-reports/07c-maps-and-boss-encounters.md).
+
+Phase 08D maps enemy snapshot IDs into reusable presentation slots with one baked geometry per active archetype. Windup, dash, recovery and defeat poses follow snapshot state, with ground cues and simulation collision kept independent of the mesh. See the [Phase 08D report](../phase-reports/08d-characters-and-weapons.md).

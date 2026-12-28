@@ -19,6 +19,22 @@ import {
 const dt = 1 / 60;
 const idle = { right: 0, forward: 0, sprint: false };
 
+// A fixed map gives the test driver the same path until either cell changes.
+class DriverGrid extends NavigationGrid {
+  private previous?: {
+    start: number;
+    goal: number;
+    route: ReturnType<NavigationGrid["route"]>;
+  };
+  override route(start: number, goal: number) {
+    if (this.previous?.start === start && this.previous.goal === goal)
+      return this.previous.route;
+    const route = super.route(start, goal);
+    this.previous = { start, goal, route };
+    return route;
+  }
+}
+
 function command(
   p: Player,
   c: RunConfiguration,
@@ -179,7 +195,7 @@ function play(
     combat: { magazine: c.weapon.capacity, reserve: c.weapon.reserve },
     run: { wave: 1, currency: 0, damageLevel: 0, pickups: [] },
   });
-  const grid = new NavigationGrid(c.map, c.map.cellSize, 0.4);
+  const grid = new DriverGrid(c.map, c.map.cellSize, 0.4);
   let emergency = false;
   for (let t = 0; t < 65000; t++) {
     const p = sim.player;

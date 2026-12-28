@@ -1,3 +1,8 @@
+import { createDetails, createFeedback, createMarkers } from "./presentation";
+import { createEnemyPool } from "./assets/productionEnemies";
+import { mountWeapon } from "./assets/productionWeapons";
+import { buildEnvironment } from "./assets/industrialEnvironment";
+import { buildOperator } from "./assets/referenceAssets";
 import { projectileCapacity } from "../combat/projectiles";
 import {
   AmbientLight,
@@ -7,7 +12,6 @@ import {
   Mesh,
   MeshStandardMaterial,
   OrthographicCamera,
-  CylinderGeometry,
   Group,
   RingGeometry,
   Raycaster,
@@ -61,21 +65,21 @@ export function createDevelopmentScene(
 
   let renderer: WebGLRenderer | undefined;
   let observer: ResizeObserver | undefined;
-  const enemyBodies: Mesh[] = [];
-  const slots = new Map<string, Mesh>();
+  let enemies: ReturnType<typeof createEnemyPool>;
+  let weaponAsset: ReturnType<typeof mountWeapon>,
+    details: ReturnType<typeof createDetails>;
+  let drawMarkers: ReturnType<typeof createMarkers>;
+  const feedbackState = createFeedback(),
+    heights = new Map<number, number>();
   const pickupBodies: Mesh[] = [];
   const rays: { tracer: Mesh; impact: Mesh }[] = [];
   const bolts: Mesh[] = [];
   const boltSlots = new Map<number, Mesh>();
-  const silhouettes = new Map<
-    string,
-    { geometry: BoxGeometry | CylinderGeometry; color: number; height: number }
-  >();
-  const chargeCues = new Map<Mesh, Mesh>();
   let spawnMarker: Mesh | undefined;
   let radialCue: Group | undefined;
   let shockMarker: Mesh | undefined;
   let muzzle: Mesh;
+  let operator: ReturnType<typeof buildOperator>;
   const actor = new Group();
   const ray = new Raycaster(),
     ground = new Plane(new Vector3(0, 1, 0), 0),
@@ -148,6 +152,7 @@ export function createDevelopmentScene(
     if (lastWidth && lastHeight)
       renderer?.setViewport(0, 0, lastWidth, lastHeight);
     needsResize = true;
+    renderer?.compile(scene, camera);
     message.remove();
     events.context(true);
   }
@@ -170,12 +175,26 @@ export function createDevelopmentScene(
       needsResize = false;
     }
     const { feedback } = player.combat;
-    for (const [id, body] of slots) {
-      if (!player.enemies.some((e) => e.id === id)) {
-        body.visible = false;
-        slots.delete(id);
-      }
-    }
+    const reduced = host.classList.contains("reduce-motion");
+    const motion = feedbackState.update(
+      player,
+      configuration.weapon.id,
+      configuration.weapon.reload,
+      reset,
+      reduced,
+    );
+    enemies.update(player.enemies, reset, player.seconds, motion.dt, reduced);
+    operator.pose(
+      player.moving,
+      player.sprinting,
+      motion.dt,
+      reset,
+      player.seconds,
+      motion.kick,
+      motion.reload,
+      reduced,
+    );
+    weaponAsset.mesh.position.z = -motion.kick * 0.065;
     if (spawnMarker) {
       const warning = player.run.warning;
       spawnMarker.visible = !!warning;
@@ -184,26 +203,6 @@ export function createDevelopmentScene(
     if (shockMarker) shockMarker.visible = false;
     if (radialCue) radialCue.visible = false;
     player.enemies.forEach((enemy) => {
-      let body = slots.get(enemy.id);
-      if (!body) {
-        body = enemyBodies.find((mesh) => !mesh.visible)!;
-        slots.set(enemy.id, body);
-      }
-      const shape =
-        silhouettes.get(enemy.archetype) ?? silhouettes.get("pursuer")!;
-      body.geometry = shape.geometry;
-      (body.material as MeshStandardMaterial).color.setHex(shape.color);
-      const cue = chargeCues.get(body);
-      if (cue)
-        cue.visible =
-          (enemy.archetype === "charger" ||
-            enemy.attack === "charge" ||
-            enemy.attack === "aimed") &&
-          (enemy.mode === "windup" || enemy.mode === "dash");
-      body.visible = true;
-      body.scale.x = body.scale.z = enemy.radius / pursuer.radius;
-      body.scale.y = (enemy.health > 0 ? 1 : 0.14) * shape.height;
-      if (enemy.attack && enemy.mode === "recovery") body.scale.y *= 0.68;
       if (
         shockMarker &&
         enemy.mode === "windup" &&
@@ -217,15 +216,6 @@ export function createDevelopmentScene(
         radialCue.position.set(enemy.x, 0.05, enemy.z);
         radialCue.rotation.y = enemy.facing;
       }
-      body.position.set(enemy.x, body.scale.y * 0.55, enemy.z);
-      body.rotation.y = enemy.facing;
-      (body.material as MeshStandardMaterial).emissive.setHex(
-        enemy.mode === "windup"
-          ? 0xffaa28
-          : enemy.mode === "dash"
-            ? 0xff5522
-            : 0,
-      );
     });
     pickupBodies.forEach((body, i) => {
       const pickup = player.run.pickups[i];
@@ -251,22 +241,36 @@ export function createDevelopmentScene(
         );
         tracer.rotation.y = Math.atan2(hit.dx, hit.dz);
         impact.position.set(hit.endX, 0.68, hit.endZ);
+        impact.scale.setScalar(hit.kind === "target" ? 0.24 : 0.15);
         impact.visible = hit.kind !== "miss";
       }
     for (let i = rayIndex; i < rays.length; i++)
       rays[i].tracer.visible = rays[i].impact.visible = false;
     const shot = feedback.at(-1);
-    muzzle.visible = !!shot;
+    const pitch = operator.weapon.rotation.x;
+    const forward = weaponAsset.muzzle.position.z + weaponAsset.mesh.position.z;
+    const up = weaponAsset.muzzle.position.y;
+    const muzzleOffset =
+      operator.weapon.position.z +
+      forward * Math.cos(pitch) +
+      up * Math.sin(pitch);
+    const muzzleHeight =
+      operator.weapon.position.y +
+      up * Math.cos(pitch) -
+      forward * Math.sin(pitch);
+    muzzle.visible = motion.flash;
+    if (shot) muzzle.rotation.y = Math.atan2(shot.dx, shot.dz);
     if (shot)
       muzzle.position.set(
-        shot.x + shot.dx * 0.45,
-        0.68,
-        shot.z + shot.dz * 0.45,
+        shot.x + shot.dx * muzzleOffset,
+        muzzleHeight,
+        shot.z + shot.dz * muzzleOffset,
       );
     for (const [id, mesh] of boltSlots) {
       if (reset || !player.projectiles.some((bolt) => bolt.id === id)) {
         mesh.visible = false;
         boltSlots.delete(id);
+        heights.delete(id);
       }
     }
     for (const bolt of player.projectiles) {
@@ -275,17 +279,29 @@ export function createDevelopmentScene(
         mesh = bolts.find((candidate) => !candidate.visible);
         if (!mesh) break;
         boltSlots.set(bolt.id, mesh);
+        const source = player.enemies.find((e) => e.id === bolt.source);
+        heights.set(
+          bolt.id,
+          bolt.owner === "player"
+            ? muzzleHeight
+            : source?.archetype === "overlord"
+              ? 1.04
+              : 0.65,
+        );
         mesh.visible = true;
         (mesh.material as MeshStandardMaterial).emissive.setHex(
           bolt.owner === "player" ? 0x71dfff : 0xba64ef,
         );
       }
-      mesh.position.set(bolt.x, 0.65, bolt.z);
+      mesh.position.set(bolt.x, heights.get(bolt.id)!, bolt.z);
       mesh.rotation.y = Math.atan2(bolt.dx, bolt.dz);
     }
     actor.position.set(player.x, 0, player.z);
     actor.rotation.y = player.facing;
-    const alpha = reset ? 1 : -Math.expm1(-8 * elapsed);
+    drawMarkers(player);
+    details.draw(player, motion, feedbackState.bursts, heights, reduced);
+    const alpha =
+      reset || (reduced && elapsed > 0) ? 1 : -Math.expm1(-8 * elapsed);
     const limit = map.half - map.cameraInset;
     centerX += (Math.max(-limit, Math.min(limit, player.x)) - centerX) * alpha;
     centerZ += (Math.max(-limit, Math.min(limit, player.z)) - centerZ) * alpha;
@@ -324,11 +340,6 @@ export function createDevelopmentScene(
       resources.push(m);
       return m;
     }
-    const pavement = material(0x596765),
-      stripe = material(0xd5ad58),
-      steel = material(0x465963),
-      timber = material(0xae7250),
-      concrete = material(0x85928d);
     function block(
       x: number,
       y: number,
@@ -356,121 +367,39 @@ export function createDevelopmentScene(
     }
     if (configuration.waves.some((w) => w.warningTicks))
       spawnMarker = ring(1.15);
-    const size = map.half * 2;
-    block(0, -0.15, 0, size, 0.3, size, pavement);
-    for (const side of [-1, 1]) {
-      block(side * (map.half + 0.1), 0.18, 0, 0.2, 0.36, size, stripe);
-      block(0, 0.18, side * (map.half + 0.1), size, 0.36, 0.2, stripe);
-    }
-    for (let lane = -15; lane <= 15; lane += 5)
-      for (const offset of [-2, 2])
-        if (
-          Math.abs(offset) + 0.04 <= map.half &&
-          Math.abs(lane) + 0.75 <= map.half
-        )
-          block(offset, 0.006, lane, 0.08, 0.012, 1.5, stripe);
-    for (const s of map.solids) {
-      block(
-        s.x,
-        s.height / 2,
-        s.z,
-        s.width,
-        s.height,
-        s.depth,
-        s.kind === "crate" ? timber : s.kind === "wall" ? concrete : steel,
-      );
-      if (map.id === "pumping-station" && s.id.endsWith("tank")) {
-        const geometry = new CylinderGeometry(
-          s.width * 0.46,
-          s.width * 0.46,
-          0.7,
-          16,
-        );
-        resources.push(geometry);
-        const cap = new Mesh(geometry, steel);
-        cap.position.set(s.x, s.height + 0.35, s.z);
-        scene.add(cap);
-      }
-      if (map.id === "freight-depot" && s.kind === "wall")
-        for (let z = -s.depth / 2 + 0.4; z < s.depth / 2; z += 0.9)
-          block(s.x, s.height + 0.035, s.z + z, s.width, 0.07, 0.09, steel);
-      for (const side of [-1, 1])
-        block(
-          s.x + side * s.width * 0.32,
-          s.height + 0.012,
-          s.z,
-          0.12,
-          0.024,
-          s.depth,
-          s.kind === "crate" ? steel : stripe,
-        );
-    }
-    const body = new CylinderGeometry(0.29, 0.35, 0.78, 8),
-      head = new CylinderGeometry(0.23, 0.24, 0.32, 8);
-    resources.push(body, head);
-    const torso = new Mesh(body, material(0x189995)),
-      helmet = new Mesh(head, stripe);
-    torso.position.y = 0.39;
-    helmet.position.y = 0.94;
-    actor.add(torso, helmet);
-    block(0, 1.12, 0.15, 0.14, 0.05, 0.48, material(0xfaedc9), actor);
-    const guns = {
-      "rapid-carbine": [0.14, 0.13, 0.68],
-      scattergun: [0.24, 0.16, 0.56],
-      "pulse-launcher": [0.27, 0.25, 0.54],
-    } as Record<string, [number, number, number]>;
-    const gun = guns[configuration.weapon.id] ?? [0.16, 0.15, 0.45];
-    block(0, 0.68, 0.38, ...gun, steel, actor);
-    if (configuration.weapon.id === "scattergun")
-      block(0, 0.72, 0.55, 0.28, 0.13, 0.27, concrete, actor);
-    if (configuration.weapon.id === "pulse-launcher")
-      block(0, 0.74, 0.62, 0.22, 0.12, 0.18, material(0x63d7ff), actor);
-    const drum = new CylinderGeometry(
-      pursuer.radius * 0.65,
-      pursuer.radius,
-      1.1,
-      6,
+    const paint = material(0xffffff);
+    paint.vertexColors = true;
+    scene.add(buildEnvironment(map, paint, resources));
+    operator = buildOperator(actor, paint, resources);
+    weaponAsset = mountWeapon(
+      configuration.weapon.id,
+      operator.weapon,
+      paint,
+      resources,
     );
-    resources.push(drum);
-    silhouettes.set("pursuer", { geometry: drum, color: 0xf06c53, height: 1 });
+    drawMarkers = createMarkers(
+      scene,
+      unit,
+      resources,
+      configuration,
+      camera.quaternion,
+    );
+    details = createDetails(
+      scene,
+      unit,
+      resources,
+      configuration.enemyCapacity,
+    );
     const profiles = configuration.endless
       ? configuration.profiles
       : configuration.waves.flatMap((w) => w.schedule);
-    const addShape = (
-      id: string,
-      make: () => BoxGeometry | CylinderGeometry,
-      color: number,
-      height: number,
-    ) => {
-      if (!profiles.some((p) => p.definition.id === id)) return;
-      const geometry = make();
-      resources.push(geometry);
-      silhouettes.set(id, { geometry, color, height });
-    };
-    addShape(
-      "rusher",
-      () => new CylinderGeometry(0.05, 0.4, 1.1, 4),
-      0xe4c64f,
-      0.75,
+    const definitions = new Map(
+      profiles.map(({ definition }) => [definition.id, definition.radius]),
     );
-    addShape("brute", () => new BoxGeometry(0.69, 1.1, 0.69), 0x875fce, 1.45);
-    addShape(
-      "spitter",
-      () => new CylinderGeometry(0.37, 0.19, 1.1, 8),
-      0x67b552,
-      1.12,
-    );
-    addShape("charger", () => new BoxGeometry(0.48, 1.1, 0.72), 0xd34893, 0.92);
-    addShape("warden", () => new BoxGeometry(0.8, 1.1, 0.65), 0xc99841, 1.75);
-    addShape(
-      "overlord",
-      () => new CylinderGeometry(0.46, 0.16, 1.1, 5),
-      0x55ace0,
-      1.85,
-    );
+    definitions.set("pursuer", definitions.get("pursuer") ?? pursuer.radius);
     const shock = profiles.find((p) => p.definition.shockwave)?.definition
       .shockwave;
-    if (silhouettes.has("overlord")) {
+    if (definitions.has("overlord")) {
       radialCue = new Group();
       const warningMaterial = material(0xffbf46);
       for (let i = 0; i < 8; i++) {
@@ -492,33 +421,31 @@ export function createDevelopmentScene(
     }
     if (shock) shockMarker = ring(shock.radius);
     const cueMaterial =
-      silhouettes.has("charger") ||
-      silhouettes.has("warden") ||
-      silhouettes.has("overlord")
+      definitions.has("charger") ||
+      definitions.has("warden") ||
+      definitions.has("overlord")
         ? material(0xffa829)
         : undefined;
-    for (let i = 0; i < configuration.enemyCapacity; i++) {
-      const enemyBody = new Mesh(drum, material(0xf06c53));
-      block(0, 0.24, 0.23, 0.32, 0.09, 0.23, stripe, enemyBody);
-      if (cueMaterial) {
-        const cue = block(
-          0,
-          -0.47,
-          1.85,
-          0.1,
-          0.045,
-          3.7,
-          cueMaterial,
-          enemyBody,
-        );
-        cue.visible = false;
-        chargeCues.set(enemyBody, cue);
-      }
-      scene.add(enemyBody);
-      enemyBody.visible = false;
-      enemyBodies.push(enemyBody);
-    }
+    const warningPaint = material(0xffffff),
+      activePaint = material(0xffffff);
+    warningPaint.vertexColors = activePaint.vertexColors = true;
+    warningPaint.emissive.setHex(0x80521a);
+    activePaint.emissive.setHex(0x863620);
+    const roster = new Group();
+    scene.add(roster);
+    enemies = createEnemyPool(
+      configuration.enemyCapacity,
+      definitions,
+      { idle: paint, warning: warningPaint, active: activePaint },
+      roster,
+      resources,
+      cueMaterial
+        ? (parent) =>
+            block(0, 0.045, 1.85, 0.1, 0.045, 3.7, cueMaterial, parent)
+        : undefined,
+    );
     const supplyMaterial = material(0x41e9b7);
+    supplyMaterial.emissive.setHex(0x127a51);
     for (let i = 0; i < configuration.pickupCapacity; i++)
       pickupBodies.push(block(0, 0, 0, 0.34, 0.48, 0.34, supplyMaterial));
     const bright = material(0xffdc84);
@@ -536,7 +463,28 @@ export function createDevelopmentScene(
       tracer.visible = impact.visible = false;
       rays.push({ tracer, impact });
     }
-    muzzle = block(0, 0, 0, 0.12, 0.12, 0.12, bright);
+    const profile = configuration.weapon.id;
+    const width =
+      profile === "scattergun"
+        ? 0.32
+        : profile === "rapid-carbine"
+          ? 0.115
+          : 0.17;
+    const flash = profile === "pulse-launcher" ? material(0xb0faff) : bright;
+    if (flash !== bright) flash.emissive.setHex(0x39dcff);
+    muzzle = block(
+      0,
+      0,
+      0,
+      width,
+      width,
+      profile === "rapid-carbine"
+        ? 0.42
+        : profile === "starter-pistol"
+          ? 0.21
+          : 0.33,
+      flash,
+    );
     muzzle.visible = false;
     if (
       configuration.weapon.firing === "projectile" ||
@@ -548,11 +496,22 @@ export function createDevelopmentScene(
         bolts.push(mesh);
       }
     }
-    const sun = new DirectionalLight(0xfff4de, 2.5);
-    sun.position.set(2, 6, 4);
-    scene.add(actor, new AmbientLight(0xffffff, 0.85), sun);
+    const cool = map.id === "pumping-station",
+      depot = map.id === "freight-depot";
+    const sun = new DirectionalLight(
+      cool ? 0xe3f3ff : depot ? 0xfff2dd : 0xffe6bb,
+      3.2,
+    );
+    sun.position.set(-3, 7, 5);
+    scene.add(
+      actor,
+      new AmbientLight(cool ? 0xc4e1ff : depot ? 0xd1e2fa : 0xe6ecff, 1.08),
+      sun,
+    );
     canvas.addEventListener("webglcontextlost", contextLost);
     canvas.addEventListener("webglcontextrestored", contextRestored);
+    // Prepare hidden projectile and effect variants before the first shot.
+    renderer.compile(scene, camera);
     host.append(canvas);
     observer = new ResizeObserver(resized);
     observer.observe(host);

@@ -32,6 +32,11 @@ export class SurvivalEncounter {
       this.#spawnTicks = first.intervalTicks;
     }
   }
+  // Only count down a reserved entry. Capacity and blocked lanes can defer other spawns.
+  get warningTicksRemaining() {
+    return this.warning ? this.#spawnTicks : 0;
+  }
+
   private makeEnemy(position: Point) {
     const profile =
       this.#definition.schedule[

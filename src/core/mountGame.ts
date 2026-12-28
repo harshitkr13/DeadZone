@@ -5,6 +5,7 @@ import { createDevelopmentScene } from "../rendering/developmentScene";
 import { createDiagnostics } from "../ui/developmentDiagnostics";
 import { GameRuntime } from "./gameRuntime";
 
+import type { GameAudio } from "../audio/audio";
 const mounted = new WeakMap<HTMLElement, () => void>();
 type DebugWindow = Window & { render_game_to_text?: () => string };
 
@@ -12,10 +13,15 @@ export function mountGame(
   host: HTMLElement,
   configuration: RunConfiguration = mvpRun,
   onOutcome?: (result: RunOutcome) => void,
+  presentation: typeof createDiagnostics = createDiagnostics,
+  acceptsInput?: () => boolean,
+  audio?: GameAudio,
 ) {
   if (!(configuration instanceof RunConfiguration))
     throw new TypeError("Expected a validated run configuration");
   mounted.get(host)?.();
+  const begin = () => audio?.run(configuration.weapon.id, configuration.map.id);
+  begin();
   const events = new AbortController();
   const options = { signal: events.signal };
   const errorMessage = document.createElement("p");
@@ -37,10 +43,16 @@ export function mountGame(
       draw: (player, elapsed, reset) => {
         scene?.draw(player, elapsed, reset);
         diagnostics?.updateCombat(player);
+        if (acceptsInput && !acceptsInput()) input?.clear();
       },
-      command: () => {
+      command: (encounter) => {
         const held = (code: string) => Number(input?.isHeld(code) ?? false);
         const click = queuedShop.shift();
+        // Catch-up frames may enter intermission before the next HUD draw.
+        if (acceptsInput && (encounter !== "active" || !acceptsInput())) {
+          input?.clear();
+          return { right: 0, forward: 0, sprint: false, shop: click };
+        }
         const pointer = input?.pointer();
         const automaticAim =
           configuration.weapon.firing === "auto-hitscan" &&
@@ -69,7 +81,11 @@ export function mountGame(
           aim: scene?.aim(pointer),
         };
       },
-      publish: (current) => diagnostics?.update(current),
+      observeStep: audio ? (player) => audio.observe(player) : undefined,
+      publish: (current) => {
+        audio?.pause(current.state !== "running");
+        diagnostics?.update(current);
+      },
       clearInput: () => {
         queuedShop.length = 0;
         input?.clear();
@@ -87,6 +103,7 @@ export function mountGame(
         }
       },
       reportError(error) {
+        audio?.menu();
         console.error("DeadZone runtime failed", error);
         errorMessage.textContent =
           "DeadZone could not run the scene. Check that WebGL 2 is available, then reload.";
@@ -123,7 +140,7 @@ export function mountGame(
   mounted.set(host, dispose);
   if (import.meta.env.DEV) debugWindow.render_game_to_text = readState;
   game.start(() => {
-    diagnostics = createDiagnostics(
+    diagnostics = presentation(
       host,
       {
         shop: (item) => {
@@ -135,7 +152,10 @@ export function mountGame(
             queuedShop.push(item);
         },
         toggle: () => game.togglePause(),
-        restart: () => game.restart(),
+        restart: () => {
+          begin();
+          game.restart();
+        },
       },
       configuration,
       !!onOutcome,
@@ -155,11 +175,22 @@ export function mountGame(
       window,
       () => game.togglePause(),
       (p) => (game.state === "running" ? scene?.aim(p) : undefined),
+      acceptsInput,
     );
     game.setHidden(document.hidden);
     document.addEventListener(
       "visibilitychange",
       () => game.setHidden(document.hidden),
+      options,
+    );
+    let locked = document.pointerLockElement === scene.canvas;
+    document.addEventListener(
+      "pointerlockchange",
+      () => {
+        const next = document.pointerLockElement === scene?.canvas;
+        if (locked && !next) game.pause();
+        locked = next;
+      },
       options,
     );
     window.addEventListener("blur", () => game.pause(), options);

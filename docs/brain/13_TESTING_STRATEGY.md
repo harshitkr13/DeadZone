@@ -23,3 +23,5 @@ Campaign verification includes all three ten-wave Normal clears through real com
 Endless acceptance distinguishes actual command-driven play beyond wave ten from synthetic long-run lifecycle stress. Browser recovery evidence covers earned unlocks, best-wave reload, reset and unavailable storage. See the [Phase 07E report](../phase-reports/07e-endless-mode-and-persistence.md).
 
 Phase 07F verifies all six additional Easy and Hard campaign clears, the five outstanding boss loadouts, and the three Endless milestones. It reports actual gameplay separately from fixture-driven storage checks and synthetic rendering workloads. See the [Phase 07F report](../phase-reports/07f-integration-and-verification.md).
+
+[Phase 08G integration](../phase-reports/08g-production-presentation-integration.md) extends the production browser driver with countdown, shop focus, duplicate order, Endless advance and reset checks. Run tests/browser/production-ui.mjs with an external Playwright module against Vite. Keep isolated saved-progress fixtures separate from earned campaign records. Use a built preview to verify development controls are absent.
