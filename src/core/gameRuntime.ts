@@ -22,6 +22,7 @@ interface RuntimePorts {
   outcome?(result: RunOutcome): void;
   publish(game: GameRuntime): void;
   clearInput(): void;
+  observeStep?(player: Player): void;
   endInputStep(): void;
   release(): void;
   reportError(error: unknown): void;
@@ -222,6 +223,7 @@ export class GameRuntime {
           this.ports.command?.(this.#simulation.encounterState),
         );
         this.ports.endInputStep();
+        this.ports.observeStep?.(this.player);
         if (generation !== this.#generation) return;
         if (this.ports.outcome) {
           const outcome = this.#simulation.takeOutcome();

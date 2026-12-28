@@ -19,3 +19,7 @@ Phase 07B adds automatic hitscan, deterministic five-ray spread and swept direct
 Committed boss attacks use ordinary fixed steps. Warden contact and shockwave recheck cover and range. Overlord patterns lock facing on windup and launch three or eight swept bolts atomically. See the [Phase 07C report](../phase-reports/07c-maps-and-boss-encounters.md).
 
 Phase 08D places each production weapon at the accepted Operator socket and draws the muzzle flash from the accepted shot direction and presentation anchor. Simulation retains shot and projectile origins, hit resolution and timing. See the [Phase 08D report](../phase-reports/08d-characters-and-weapons.md).
+
+## Sound outcomes
+
+Use accepted shot serials, ordered projectile launches, actual target and cover contacts, and positive magazine transfers. An empty trigger requires insufficient rounds with no cooldown or reload. Silence expiry and cancellation. Read enemy windup, dash and recovery transitions separately from damage. Only successful shop debits and collected supply rewards produce their respective confirmations.

@@ -127,12 +127,16 @@ export class Combat {
   #cooldown = 0;
   #reload = 0;
   #serial = 0;
+  #empty = false;
+  #loaded = false;
   #flash = 0;
   #shot?: Shot;
   #feedback: { shot: Shot; seconds: number }[] = [];
   get state() {
     return {
       magazine: this.#mag,
+      empty: this.#empty,
+      loaded: this.#loaded,
       reserve: this.#reserve,
       health: this.targets[0]?.health ?? 0,
       cooldown: this.#cooldown,
@@ -167,6 +171,8 @@ export class Combat {
     reload = false,
     damagePerShot: number = this.definition.damage,
   ) {
+    this.#loaded = false;
+    this.#empty = false;
     const advance = (v: number) => (v - dt < 1e-9 ? 0 : v - dt);
     this.#flash = advance(this.#flash);
     for (const entry of this.#feedback) entry.seconds = advance(entry.seconds);
@@ -180,6 +186,7 @@ export class Combat {
           this.definition.capacity - this.#mag,
           this.#reserve,
         );
+        this.#loaded = count > 0;
         this.#mag += count;
         this.#reserve -= count;
       }
@@ -191,6 +198,11 @@ export class Combat {
       !this.#reload
     )
       this.#reload = this.definition.reload;
+    this.#empty =
+      !!fire &&
+      !this.#reload &&
+      !this.#cooldown &&
+      this.#mag < this.definition.cost;
     if (
       !fire ||
       this.#reload ||

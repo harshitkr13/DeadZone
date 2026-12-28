@@ -3,6 +3,8 @@ import {
   campaignMaps,
   difficulties,
 } from "../content/campaign";
+import { GameAudio } from "../audio/audio";
+import { audioDefaults, saveAudio } from "../audio/preferences";
 import { previewWeapons } from "../content/contentPreview";
 import { ProgressionStorage } from "../content/progressionStorage";
 import { mountGame } from "../core/mountGame";
@@ -23,6 +25,7 @@ type Screen =
   | "result"
   | "confirm";
 export function startInterface(host: HTMLElement) {
+  const audio = new GameAudio();
   const local = () => window.localStorage;
   const storage = new ProgressionStorage(local),
     session = new CampaignSession(storage.load());
@@ -67,7 +70,10 @@ export function startInterface(host: HTMLElement) {
     const b = element("button", label, parent);
     b.type = "button";
     b.className = primary ? "primary" : "";
-    b.onclick = act;
+    b.onclick = () => {
+      audio.play("click", 1);
+      act();
+    };
     return b;
   }
   function open(id: Screen, title: string, kicker: string) {
@@ -121,6 +127,7 @@ export function startInterface(host: HTMLElement) {
       });
   }
   function title() {
+    audio.menu();
     leave();
     open("title", "DEADZONE", "Survival operations");
     button("Play", modes, true);
@@ -202,11 +209,15 @@ export function startInterface(host: HTMLElement) {
   }
   function settings(fromPause: boolean) {
     open("settings", "Settings", "Interface preferences");
+    const volumes = { ...audio.levels };
     const applySetting = () => {
+      audio.configure(volumes);
+      const saved = saveAudio(volumes, local);
       apply();
-      note.textContent = savePreferences(prefs, local)
-        ? "Preferences saved"
-        : "Preferences applied for this session · storage unavailable";
+      note.textContent =
+        savePreferences(prefs, local) && saved
+          ? "Preferences saved"
+          : "Preferences applied for this session · storage unavailable";
     };
     const checkbox = (name: string, key: keyof typeof prefs) => {
       const l = element("label", name);
@@ -223,12 +234,52 @@ export function startInterface(host: HTMLElement) {
     };
     const motion = checkbox("Reduce motion", "reducedMotion"),
       size = checkbox("Large combat HUD", "largeHud");
-    element(
-      "p",
-      "Aim follows the pointer directly. Audio playback is planned for a later phase.",
-    );
+    const muteLabel = element("label", "Mute audio");
+    muteLabel.className = "preference";
+    const mute = document.createElement("input");
+    mute.type = "checkbox";
+    mute.checked = volumes.mute;
+    muteLabel.append(mute);
+    mute.onchange = () => {
+      volumes.mute = mute.checked;
+      applySetting();
+      audio.play("click", 1);
+    };
+    const resetters: (() => void)[] = [];
+    for (const [key, label] of [
+      ["master", "Master volume"],
+      ["music", "Music volume"],
+      ["effects", "Sound effects volume"],
+    ] as const) {
+      const row = element("label", label);
+      row.className = "preference audio-level";
+      const range = document.createElement("input");
+      range.type = "range";
+      range.min = "0";
+      range.max = "100";
+      range.setAttribute("aria-label", label);
+      const value = document.createElement("span");
+      row.append(range, value);
+      const refresh = () => {
+        range.value = String(volumes[key]);
+        value.textContent = range.value + "%";
+        range.setAttribute("aria-valuetext", value.textContent);
+      };
+      refresh();
+      resetters.push(refresh);
+      range.oninput = () => {
+        volumes[key] = range.valueAsNumber;
+        refresh();
+        applySetting();
+      };
+      range.onchange = () => audio.play("click", 1);
+    }
+
     button("Reset to defaults", () => {
       prefs = { ...defaults };
+      Object.assign(volumes, audioDefaults);
+      mute.checked = false;
+      resetters.forEach((fn) => fn());
       motion.checked = false;
       size.checked = false;
       applySetting();
@@ -537,6 +588,7 @@ export function startInterface(host: HTMLElement) {
       },
       hud,
       () => screen === "active",
+      audio,
     );
     const canvas = host.querySelector("canvas");
     if (canvas) {
@@ -590,6 +642,7 @@ export function startInterface(host: HTMLElement) {
   title();
   return () => {
     leave();
+    audio.dispose();
     modal.remove();
     host.classList.remove("reduce-motion", "large-hud");
   };

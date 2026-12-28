@@ -7,7 +7,7 @@
 | HTML and CSS | Build menus, HUD and settings using native controls. |
 | Lightweight custom collision | Simple XZ-plane shapes suit the constrained arena and avoid a physics-engine dependency. |
 | Finite state machines and A* | Make enemy transitions inspectable and routes around static obstacles testable. |
-| Web Audio API or native browser audio | Trigger effects from gameplay events after user interaction. Choose the adapter during audio work. |
+| Native Web Audio API | Unlock one application context on trusted input. Synthesize and mix effects, ambience and music locally. |
 | localStorage | Small versioned progress records on one browser profile. Handle denied storage. |
 | Vitest | Exercise rules in memory with controlled inputs and time. |
 | ESLint, Prettier and GitHub Actions | Share lint and formatting rules and run repeatable checks on approved repository changes. |

@@ -5,6 +5,7 @@ import { createDevelopmentScene } from "../rendering/developmentScene";
 import { createDiagnostics } from "../ui/developmentDiagnostics";
 import { GameRuntime } from "./gameRuntime";
 
+import type { GameAudio } from "../audio/audio";
 const mounted = new WeakMap<HTMLElement, () => void>();
 type DebugWindow = Window & { render_game_to_text?: () => string };
 
@@ -14,10 +15,13 @@ export function mountGame(
   onOutcome?: (result: RunOutcome) => void,
   presentation: typeof createDiagnostics = createDiagnostics,
   acceptsInput?: () => boolean,
+  audio?: GameAudio,
 ) {
   if (!(configuration instanceof RunConfiguration))
     throw new TypeError("Expected a validated run configuration");
   mounted.get(host)?.();
+  const begin = () => audio?.run(configuration.weapon.id, configuration.map.id);
+  begin();
   const events = new AbortController();
   const options = { signal: events.signal };
   const errorMessage = document.createElement("p");
@@ -77,7 +81,11 @@ export function mountGame(
           aim: scene?.aim(pointer),
         };
       },
-      publish: (current) => diagnostics?.update(current),
+      observeStep: audio ? (player) => audio.observe(player) : undefined,
+      publish: (current) => {
+        audio?.pause(current.state !== "running");
+        diagnostics?.update(current);
+      },
       clearInput: () => {
         queuedShop.length = 0;
         input?.clear();
@@ -95,6 +103,7 @@ export function mountGame(
         }
       },
       reportError(error) {
+        audio?.menu();
         console.error("DeadZone runtime failed", error);
         errorMessage.textContent =
           "DeadZone could not run the scene. Check that WebGL 2 is available, then reload.";
@@ -143,7 +152,10 @@ export function mountGame(
             queuedShop.push(item);
         },
         toggle: () => game.togglePause(),
-        restart: () => game.restart(),
+        restart: () => {
+          begin();
+          game.restart();
+        },
       },
       configuration,
       !!onOutcome,

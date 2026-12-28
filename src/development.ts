@@ -1,3 +1,4 @@
+import { GameAudio } from "./audio/audio";
 import { ProgressionStorage } from "./content/progressionStorage";
 import "./styles/main.css";
 import {
@@ -76,7 +77,15 @@ progress.setAttribute("aria-live", "polite");
 controls.append(progress);
 host.append(controls);
 
-let current = mountGame(host);
+const audio = new GameAudio();
+let current = mountGame(
+  host,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  audio,
+);
 const events = new AbortController();
 function updateSelection(message = "") {
   const campaign = mode.value === "campaign" || mode.value === "endless";
@@ -154,7 +163,14 @@ reset.addEventListener(
     mode.value = "campaign";
     map.select.value = "salvage-yard";
     weapon.select.value = "starter-pistol";
-    current = mountGame(host);
+    current = mountGame(
+      host,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      audio,
+    );
     updateSelection(removed ? "" : "Only in-memory progress was reset.");
   },
   { signal: events.signal },
@@ -185,20 +201,27 @@ controls.addEventListener(
         return;
       }
       run.activate();
-      current = mountGame(host, run.configuration, (outcome) => {
-        const update = run.finish(outcome);
-        if (update) {
-          if (update.changed) storage.save(session.records());
-          if (update.changed || update.unlocked.length)
-            updateSelection(
-              update.unlocked.length
-                ? "Unlocked " +
-                    update.unlocked.join(" and ") +
-                    ". Choose a map or restart to replay."
-                : "",
-            );
-        }
-      });
+      current = mountGame(
+        host,
+        run.configuration,
+        (outcome) => {
+          const update = run.finish(outcome);
+          if (update) {
+            if (update.changed) storage.save(session.records());
+            if (update.changed || update.unlocked.length)
+              updateSelection(
+                update.unlocked.length
+                  ? "Unlocked " +
+                      update.unlocked.join(" and ") +
+                      ". Choose a map or restart to replay."
+                  : "",
+              );
+          }
+        },
+        undefined,
+        undefined,
+        audio,
+      );
       updateSelection();
     } else {
       const value = preview.select.value;
@@ -212,7 +235,14 @@ controls.addEventListener(
           ? bossPreview(site, choice)
           : previewRun(choice);
       session.retire();
-      current = mountGame(host, configuration);
+      current = mountGame(
+        host,
+        configuration,
+        undefined,
+        undefined,
+        undefined,
+        audio,
+      );
     }
     button.blur();
   },
@@ -222,6 +252,7 @@ function dispose() {
   session.retire();
   events.abort();
   current();
+  audio.dispose();
   controls.remove();
 }
 if (import.meta.hot) {

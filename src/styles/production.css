@@ -328,3 +328,21 @@
     font-size: clamp(2.8rem, 14vw, 5rem);
   }
 }
+
+.audio-level {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(65px, 35%) 3rem;
+  gap: 0.5rem;
+}
+.audio-level input {
+  width: 100%;
+  margin: 0;
+}
+.audio-level span {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.audio-level input:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}

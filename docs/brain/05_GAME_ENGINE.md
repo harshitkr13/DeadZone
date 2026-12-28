@@ -15,3 +15,7 @@ Use the browser animation callback for presentation and a fixed simulation inter
 Within a step, sample intent, decide enemy actions, resolve movement, evaluate attacks, apply damage and pickups, then evaluate wave and terminal conditions. Give defeat priority for a simultaneous final kill and lethal hit (proposed). Dispose listeners, audio voices and scene resources when their owner shuts down. Verify repeated pause, resume and restart cycles.
 
 Phase 08E exposes existing simulation seconds in player snapshots. The renderer takes pose deltas from consecutive snapshots, clears presentation state on restart and consumes feedback by identity. The fixed-step runtime remains the sole gameplay clock. Rendering cannot alter attack timing, navigation, collision or damage.
+
+## Audio observation
+
+The application owns GameAudio across mounts. After each completed fixed step and before result delivery, observe one read-only snapshot. Keep audio independent of rendering and simulation decisions. Stop playback on pause, focus loss and context loss. Resume gameplay deliberately. Retire run identities on restart or exit and close Web Audio on application disposal.
