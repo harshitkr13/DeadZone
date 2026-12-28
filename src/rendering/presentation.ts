@@ -7,6 +7,8 @@ import {
   type BoxGeometry,
   type Scene,
 } from "three";
+import type { RunConfiguration } from "../content/runConfiguration";
+import type { Quaternion } from "three";
 import type { Player } from "../simulation/playerWorldSimulation";
 import type { Resources } from "./assets/solidBatch";
 import { projectileCapacity } from "../combat/projectiles";
@@ -196,11 +198,6 @@ export function createDetails(
       for (const e of p.enemies)
         if (e.health) {
           shadow(e.x, e.z, e.radius);
-          if (
-            e.archetype === "rusher" &&
-            Math.hypot(e.x - p.x, e.z - p.z) < 1.6
-          )
-            mark(e.x, 1.29, e.z, 0.085, 0.31, e.facing, 0xffcc64);
           if (e.archetype === "overlord" && e.mode === "windup")
             mark(
               e.x + Math.sin(e.facing) * 0.8,
@@ -262,5 +259,97 @@ export function createDetails(
       if (effects.instanceColor) effects.instanceColor.needsUpdate = true;
       effects.visible = effects.count > 0;
     },
+  };
+}
+
+// The orthographic camera always looks down the (-1, -1, -1) diagonal.
+// Intersect the anchor-to-camera ray with each approved solid footprint.
+export function behindCover(
+  solids: RunConfiguration["map"]["solids"],
+  x: number,
+  y: number,
+  z: number,
+) {
+  for (const s of solids) {
+    const dx = s.x - x,
+      dz = s.z - z;
+    const enter = Math.max(0, dx - s.width / 2, dz - s.depth / 2);
+    const exit = Math.min(s.height - y, dx + s.width / 2, dz + s.depth / 2);
+    if (enter < exit) return true;
+  }
+  return false;
+}
+
+export function createMarkers(
+  scene: Scene,
+  unit: BoxGeometry,
+  resources: Resources,
+  config: RunConfiguration,
+  facing: Quaternion,
+) {
+  const paint = new MeshBasicMaterial({
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  resources.push(paint);
+  const markers = new InstancedMesh(
+    unit,
+    paint,
+    2 * (config.pickupCapacity + config.enemyCapacity + 1),
+  );
+  resources.push(markers);
+  markers.name = "cover-markers";
+  markers.frustumCulled = false;
+  markers.renderOrder = 2;
+  const pose = new Object3D(),
+    color = new Color();
+  markers.setColorAt(0, color);
+  scene.add(markers);
+  const solids = config.map.solids;
+  function stroke(
+    x: number,
+    y: number,
+    z: number,
+    angle: number,
+    offset: number,
+    tint: number,
+  ) {
+    pose.position.set(x, y, z);
+    pose.quaternion.copy(facing);
+    pose.translateX(offset);
+    pose.rotateZ(angle);
+    pose.scale.set(0.27, 0.067, 0.01);
+    pose.updateMatrix();
+    markers.setColorAt(markers.count, color.setHex(tint));
+    markers.setMatrixAt(markers.count++, pose.matrix);
+  }
+  function chevron(x: number, y: number, z: number, tint: number) {
+    stroke(x, y, z, -0.6, -0.1, tint);
+    stroke(x, y, z, 0.6, 0.1, tint);
+  }
+  return (p: Player) => {
+    markers.count = 0;
+    if (behindCover(solids, p.x, 0.76, p.z)) {
+      stroke(p.x, 1.32, p.z, 0.6, -0.1, 0xfff5dc);
+      stroke(p.x, 1.32, p.z, -0.6, 0.1, 0xfff5dc);
+    }
+    for (const e of p.enemies) {
+      if (!e.health) continue;
+      const close =
+        e.archetype === "rusher" && Math.hypot(e.x - p.x, e.z - p.z) < 1.6;
+      if (close || behindCover(solids, e.x, 0.62, e.z))
+        chevron(e.x, 1.32, e.z, close ? 0xffcc64 : 0xff9076);
+    }
+    for (const item of p.run.pickups) {
+      if (!behindCover(solids, item.x, 0.32, item.z)) continue;
+      stroke(item.x, 0.32, item.z, 0, 0, 0x61ffd0);
+      stroke(item.x, 0.32, item.z, Math.PI / 2, 0, 0x61ffd0);
+    }
+    markers.visible = markers.count > 0;
+    if (markers.visible) {
+      markers.instanceMatrix.needsUpdate = true;
+      markers.instanceColor!.needsUpdate = true;
+    }
   };
 }

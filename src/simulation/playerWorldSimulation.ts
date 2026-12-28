@@ -58,6 +58,7 @@ export type Player = Readonly<
       wave: number;
       completedWaves: number;
       warning?: Point;
+      warningTicksRemaining: number;
       pending: number;
       currency: number;
       shopMessage: string;
@@ -166,6 +167,7 @@ export class PlayerWorldSimulation {
         wave: this.#run.wave,
         completedWaves: this.#run.completedWaves,
         warning: this.#run.warning && { ...this.#run.warning },
+        warningTicksRemaining: this.#run.warningTicksRemaining,
         pending: this.#run.pending,
         currency: this.#run.currency,
         shopMessage: this.#run.shopMessage,

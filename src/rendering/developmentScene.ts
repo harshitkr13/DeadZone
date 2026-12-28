@@ -1,4 +1,4 @@
-import { createDetails, createFeedback } from "./presentation";
+import { createDetails, createFeedback, createMarkers } from "./presentation";
 import { createEnemyPool } from "./assets/productionEnemies";
 import { mountWeapon } from "./assets/productionWeapons";
 import { buildEnvironment } from "./assets/industrialEnvironment";
@@ -68,6 +68,7 @@ export function createDevelopmentScene(
   let enemies: ReturnType<typeof createEnemyPool>;
   let weaponAsset: ReturnType<typeof mountWeapon>,
     details: ReturnType<typeof createDetails>;
+  let drawMarkers: ReturnType<typeof createMarkers>;
   const feedbackState = createFeedback(),
     heights = new Map<number, number>();
   const pickupBodies: Mesh[] = [];
@@ -297,6 +298,7 @@ export function createDevelopmentScene(
     }
     actor.position.set(player.x, 0, player.z);
     actor.rotation.y = player.facing;
+    drawMarkers(player);
     details.draw(player, motion, feedbackState.bursts, heights, reduced);
     const alpha =
       reset || (reduced && elapsed > 0) ? 1 : -Math.expm1(-8 * elapsed);
@@ -374,6 +376,13 @@ export function createDevelopmentScene(
       operator.weapon,
       paint,
       resources,
+    );
+    drawMarkers = createMarkers(
+      scene,
+      unit,
+      resources,
+      configuration,
+      camera.quaternion,
     );
     details = createDetails(
       scene,

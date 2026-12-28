@@ -211,6 +211,10 @@
 }
 .combat-hud header {
   top: var(--space);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  justify-items: start;
+  row-gap: 0.5rem;
 }
 .combat-hud footer {
   bottom: var(--space);
@@ -263,10 +267,9 @@
   color: var(--danger);
 }
 .warning {
-  position: absolute;
-  top: calc(var(--space) + 6.5em);
-  left: var(--space);
-  max-width: 75%;
+  grid-column: 1 / -1;
+  max-width: 100%;
+  box-sizing: border-box;
   color: var(--danger);
 }
 .loadout {

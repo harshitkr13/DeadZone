@@ -39,7 +39,7 @@ export function startInterface(host: HTMLElement) {
   let pausedActions: Actions | undefined,
     resumable = true,
     shopKey = "",
-    shopPending = false;
+    shopPending: Parameters<Actions["shop"]>[0] | undefined;
   const modal = document.createElement("dialog");
   modal.className = "game-menu";
   modal.setAttribute("aria-labelledby", "screen-title");
@@ -106,7 +106,7 @@ export function startInterface(host: HTMLElement) {
     stop = undefined;
     session.retire();
     pausedActions = undefined;
-    shopPending = false;
+    shopPending = undefined;
     shopKey = "";
   }
   const status = () =>
@@ -311,6 +311,10 @@ export function startInterface(host: HTMLElement) {
       "p",
       "Collect dropped supplies. Between waves, buy ammunition, healing or damage upgrades. Clear a campaign site to unlock the next.",
     );
+    element(
+      "p",
+      "Behind cover, an upward chevron marks you, a downward chevron marks an enemy and a plus marks supplies. A nearby Rusher also gets a downward chevron.",
+    );
     button("Back", () => {
       title();
       focus("How to Play");
@@ -388,7 +392,9 @@ export function startInterface(host: HTMLElement) {
         w.name +
         " · " +
         w.damage +
-        " damage · " +
+        (w.firing === "spread"
+          ? " damage per pellet × " + w.spread.rays + " · "
+          : " damage · ") +
         w.capacity +
         " magazine · " +
         w.reserve +
@@ -471,17 +477,15 @@ export function startInterface(host: HTMLElement) {
         r.shopMessage,
       ].join("/");
       if (screen === "shop" && key === shopKey) return;
-      const previous = paper.contains(document.activeElement)
-        ? (document.activeElement as HTMLElement).dataset.action
-        : undefined;
+      const previous = shopPending;
       shopKey = key;
-      shopPending = false;
+      shopPending = undefined;
       open("shop", "Wave " + r.wave + " cleared", "Intermission");
       element("h2", r.currency + " supplies");
       element("p", r.shopMessage || "Prepare for the next wave.");
       function order(id: Parameters<Actions["shop"]>[0]) {
         if (shopPending) return;
-        shopPending = true;
+        shopPending = id;
         actions.shop(id);
         for (const b of paper.querySelectorAll("button")) b.disabled = true;
       }
@@ -505,17 +509,17 @@ export function startInterface(host: HTMLElement) {
       next.disabled = limit;
       next.dataset.action = "next";
       button("Pause", actions.toggle);
-      if (previous)
-        paper
-          .querySelector<HTMLButtonElement>(
-            '[data-action="' + previous + '"]:not(:disabled)',
-          )
-          ?.focus();
+      if (previous) {
+        const offer = paper.querySelector<HTMLButtonElement>(
+          '[data-action="' + previous + '"]:not(:disabled)',
+        );
+        (offer ?? (next.disabled ? undefined : next))?.focus();
+      }
     },
     () => {
       if (screen === "shop") {
         shopKey = "";
-        shopPending = false;
+        shopPending = undefined;
         active();
       }
     },

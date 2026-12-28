@@ -19,3 +19,5 @@ Phase 08E exposes existing simulation seconds in player snapshots. The renderer 
 ## Audio observation
 
 The application owns GameAudio across mounts. After each completed fixed step and before result delivery, observe one read-only snapshot. Keep audio independent of rendering and simulation decisions. Stop playback on pause, focus loss and context loss. Resume gameplay deliberately. Retire run identities on restart or exit and close Web Audio on application disposal.
+
+The [Phase 08G integration](../phase-reports/08g-production-presentation-integration.md) snapshot exposes warningTicksRemaining only during a reserved spawn warning. HUD timing uses the existing fixed step. An orthographic camera ray against the solid footprints selects cover markers independently of simulation targeting. Each scene owns one bounded instance batch, sharing the existing box geometry.

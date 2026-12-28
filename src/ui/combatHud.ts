@@ -1,3 +1,4 @@
+import { SIMULATION_HZ } from "../core/fixedStepClock";
 import type { createDiagnostics } from "./developmentDiagnostics";
 import { maxEndlessWave } from "../content/endless";
 import { config } from "../simulation/playerWorldSimulation";
@@ -5,6 +6,23 @@ import type { Player } from "../simulation/playerWorldSimulation";
 import type { RunConfiguration } from "../content/runConfiguration";
 
 export type Actions = Parameters<typeof createDiagnostics>[1];
+const preparations = {
+  contact: "Press strike",
+  charge: "Charge incoming",
+  shockwave: "Shockwave incoming",
+  aimed: "Aimed volley",
+  radial: "Radial burst",
+} as const;
+export function threatLabel(p: Player) {
+  const attack = p.enemies.find(
+    (e) => e.health > 0 && (e.mode === "windup" || e.mode === "dash"),
+  );
+  if (attack?.mode === "dash") return "Charging";
+  if (attack?.attack) return preparations[attack.attack];
+  if (attack?.archetype === "charger") return "Charge incoming";
+  if (attack?.archetype === "spitter") return "Spitter firing";
+  return attack ? "Incoming attack" : "";
+}
 export function shopOffers(p: Player, c: RunConfiguration) {
   const { weapon, economy } = c;
   return [
@@ -31,7 +49,7 @@ export function shopOffers(p: Player, c: RunConfiguration) {
       effect:
         "+" +
         (weapon.resupply?.damageIncrease ?? economy.damageIncrease) +
-        " damage",
+        (weapon.spread ? " damage per pellet" : " damage"),
       price: economy.damagePrice,
       cap: p.run.damageLevel >= economy.damageLevels ? "Maximum level" : "",
     },
@@ -48,7 +66,7 @@ export function createHud(
     hud.className = "combat-hud";
     hud.setAttribute("aria-label", "Combat status");
     hud.innerHTML =
-      '<header><div><small class="site"></small><strong class="wave"></strong><span class="count"></span></div><button type="button">Pause</button></header><aside class="warning" role="status"></aside><footer><div class="life"><label>Health <progress></progress><b></b></label><label>Stamina <progress></progress><b></b></label></div><div class="loadout"><small></small><strong></strong><span></span></div></footer>';
+      '<header><div><small class="site"></small><strong class="wave"></strong><span class="count"></span></div><button type="button">Pause</button><aside class="warning" hidden><span role="status"></span><span aria-hidden="true"></span></aside></header><footer><div class="life"><label>Health <progress></progress><b></b></label><label>Stamina <progress></progress><b></b></label></div><div class="loadout"><small></small><strong></strong><span></span></div></footer>';
     const at = (s: string) => hud.querySelector<HTMLElement>(s)!;
     const output = (s: string) => {
       const node = at(s);
@@ -58,7 +76,9 @@ export function createHud(
     };
     const wave = output(".wave"),
       count = output(".count"),
-      warning = output(".warning"),
+      warning = output(".warning [role=status]"),
+      notice = at(".warning"),
+      countdown = output(".warning [aria-hidden]"),
       ammo = output(".loadout strong"),
       reload = output(".loadout span");
     at(".site").textContent = c.map.name;
@@ -105,13 +125,18 @@ export function createHud(
             e.health > 0 &&
             (e.archetype === "warden" || e.archetype === "overlord"),
         );
-        const danger = p.enemies.some(
-          (e) => e.mode === "windup" || e.mode === "dash",
-        )
-          ? "Incoming attack"
-          : r.warning
-            ? "Enemy entry imminent"
-            : "";
+        const attack = threatLabel(p);
+        const danger = attack || (r.warning ? "Enemy entry" : "");
+        notice.hidden = !boss && !danger;
+        countdown(
+          !attack && r.warningTicksRemaining > 0
+            ? " · " +
+                (
+                  Math.ceil((r.warningTicksRemaining * 10) / SIMULATION_HZ) / 10
+                ).toFixed(1) +
+                " s"
+            : "",
+        );
         warning(
           [
             boss
