@@ -33,3 +33,5 @@ Each industrial preview resolves a separate run configuration. The encounter own
 Phase 07D assembles validated effective run configurations before mounting. A page-owned session accepts immutable campaign outcomes once per attempt. The fixed-step runtime delivers terminal results and the HUD renders state without issuing progression updates. See the [Phase 07D report](../phase-reports/07d-campaign-and-difficulty.md).
 
 Endless holds a current validated wave and shares map navigation profiles across transitions. The runtime delivers immutable claimed checkpoints. A separate storage adapter owns version validation and writes only improved records. See the [Phase 07E report](../phase-reports/07e-endless-mode-and-persistence.md).
+
+Production opens the title and menus through the UI entry module. Play initiates a shared gameplay import. A run may claim the import result only while its loading generation is current. Cancel and interface disposal retire the generation. An import failure returns focus to the setup action and exposes an alert.
