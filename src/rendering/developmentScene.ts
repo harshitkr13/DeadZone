@@ -284,7 +284,7 @@ export function createDevelopmentScene(
     const environmentPaint = material(0xffffff),
       paint = material(0xffffff);
     environmentPaint.vertexColors = paint.vertexColors = true;
-    scene.add(buildEnvironment(map, environmentPaint, resources, "pbr"));
+    scene.add(buildEnvironment(map, environmentPaint, resources, "industrial"));
     operator = buildOperator(actor, paint, resources);
     weaponAsset = mountWeapon(
       configuration.weapon.id,

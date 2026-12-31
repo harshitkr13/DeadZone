@@ -1,4 +1,5 @@
 import {
+  Color,
   DataTexture,
   Float32BufferAttribute,
   LinearFilter,
@@ -20,6 +21,7 @@ const finishes = [
   "rubber",
   "marking",
   "indicator",
+  "apron",
 ] as const;
 export type BayFinish = (typeof finishes)[number];
 type Triple = readonly [number, number, number];
@@ -72,6 +74,12 @@ const catalog: Readonly<Record<BayFinish, Finish>> = {
     base: [203, 151, 66],
     wear: [152, 111, 57],
     roughness: 0.71,
+    metalness: 0,
+  },
+  apron: {
+    base: [142, 139, 125],
+    wear: [124, 122, 110],
+    roughness: 0.83,
     metalness: 0,
   },
 };
@@ -174,6 +182,11 @@ function surfaceAtlas() {
             worn *= 0.25;
             bump = 0;
             break;
+          case "apron":
+            worn *= 0.42;
+            shade *= 0.63;
+            bump *= 0.45;
+            break;
         }
 
         color[offset] = byte((mix(base[0], wear[0], worn) + shade) / 255);
@@ -254,20 +267,26 @@ export interface BaySurface {
   finish: BayFinish;
   center: Triple;
   size: Triple;
+  flipU?: boolean;
 }
 
 export function applyBayUvs(
   geometry: BufferGeometry,
   surfaces: readonly BaySurface[],
+  tint = false,
 ) {
   const positions = geometry.getAttribute("position"),
     normals = geometry.getAttribute("normal");
+  const colors = tint ? geometry.getAttribute("color") : undefined;
+  const palette = new Color();
   const uv = new Float32Array(positions.count * 2);
   let start = 0;
-  for (const { end, finish, center, size } of surfaces) {
+  for (const { end, finish, center, size, flipU } of surfaces) {
     const slot = finishes.indexOf(finish);
     const offsetU = (slot % columns) * tileSize + gutter + 0.5;
     const offsetV = Math.floor(slot / columns) * tileSize + gutter + 0.5;
+    const [r, g, b] = catalog[finish].base;
+    palette.setRGB(r / 255, g / 255, b / 255, SRGBColorSpace);
     for (let i = start; i < end; i++) {
       const nx = Math.abs(normals.getX(i)),
         ny = Math.abs(normals.getY(i)),
@@ -276,9 +295,18 @@ export function applyBayUvs(
       const y = clamp(0.5 + (positions.getY(i) - center[1]) / size[1]);
       const z = clamp(0.5 + (positions.getZ(i) - center[2]) / size[2]);
       const top = ny >= nx && ny >= nz;
-      uv[2 * i] =
-        (offsetU + (top || nz >= nx ? x : z) * (interior - 1)) / width;
+      const u = top || nz >= nx ? x : z;
+      uv[2 * i] = (offsetU + (flipU ? 1 - u : u) * (interior - 1)) / width;
       uv[2 * i + 1] = (offsetV + (top ? z : y) * (interior - 1)) / height;
+      if (colors) {
+        // Tints target each authored palette in linear light. The atlas supplies wear.
+        colors.setXYZ(
+          i,
+          colors.getX(i) / palette.r,
+          colors.getY(i) / palette.g,
+          colors.getZ(i) / palette.b,
+        );
+      }
     }
     start = end;
   }

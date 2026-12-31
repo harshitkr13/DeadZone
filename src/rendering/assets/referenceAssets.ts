@@ -111,6 +111,7 @@ export function buildBay(
   mat: MeshStandardMaterial,
   resources: Resources,
   finish: "original" | "pbr" = "original",
+  sharedBayPaint?: MeshStandardMaterial,
 ) {
   const group = new Group();
   group.name = s.id;
@@ -189,7 +190,7 @@ export function buildBay(
     );
   const mesh = b.mount(
     group,
-    finish === "pbr" ? createBayMaterial(resources) : mat,
+    finish === "pbr" ? (sharedBayPaint ?? createBayMaterial(resources)) : mat,
     resources,
   );
   if (finish === "pbr") applyBayUvs(mesh.geometry, surfaces);
