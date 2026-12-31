@@ -541,6 +541,12 @@ export function startInterface(host: HTMLElement) {
       }
     },
   );
+  function startFailed(message: string, restore = setup) {
+    restore();
+    element("p", message).role = "alert";
+    focus(restore === setup ? "Start run" : "Restart");
+  }
+
   async function start() {
     if (screen === "loading" || screen === "active") return;
     const fromPause = screen === "pause" || screen === "confirm";
@@ -557,12 +563,10 @@ export function startInterface(host: HTMLElement) {
       ({ mountGame } = await loadGameplay());
     } catch {
       if (generation !== startGeneration) return;
-      restore();
-      element(
-        "p",
+      startFailed(
         "Gameplay could not load. Try starting again or reload.",
-      ).setAttribute("role", "alert");
-      focus(fromPause ? "Restart" : "Start run");
+        restore,
+      );
       return;
     }
     if (generation !== startGeneration) return;
@@ -570,8 +574,7 @@ export function startInterface(host: HTMLElement) {
     try {
       run = session.prepare(mapId, difficultyId, weaponId, mode);
     } catch {
-      restore();
-      element("p", "Invalid or locked selection").setAttribute("role", "alert");
+      startFailed("Invalid or locked selection", restore);
       return;
     }
     leave();
@@ -635,6 +638,7 @@ export function startInterface(host: HTMLElement) {
       hud,
       () => screen === "active",
       audio,
+      startFailed,
     );
     const canvas = host.querySelector("canvas");
     if (canvas) {

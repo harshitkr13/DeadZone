@@ -1,0 +1,266 @@
+import { Mesh, OrthographicCamera, Scene } from "three";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createDevelopmentScene } from "../../src/rendering/developmentScene";
+import { createSceneRenderer } from "../../src/rendering/sceneRenderer";
+import { PlayerWorldSimulation } from "../../src/simulation/playerWorldSimulation";
+
+const openRenderer = vi.hoisted(() => vi.fn());
+vi.mock("three", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("three")>()),
+  WebGLRenderer: class {
+    constructor(options: unknown) {
+      return openRenderer(options);
+    }
+  },
+}));
+
+class Element extends EventTarget {
+  clientWidth = 1280;
+  clientHeight = 800;
+  textContent = "";
+  setAttribute = vi.fn();
+  append = vi.fn();
+  remove = vi.fn();
+  classList = { contains: () => false };
+  getBoundingClientRect() {
+    return { width: this.clientWidth, height: this.clientHeight };
+  }
+}
+
+function fakeRenderer(antialias = true) {
+  const limits = new Int32Array([4096, 4096]);
+  const context = {
+    MAX_VIEWPORT_DIMS: 1,
+    MAX_RENDERBUFFER_SIZE: 2,
+    getParameter: (key: number) => (key === 1 ? limits : 4096),
+    getContextAttributes: () => ({ antialias }),
+    isContextLost: vi.fn(() => false),
+  };
+  return {
+    limits,
+    getContext: () => context,
+    compile: vi.fn<(scene: Scene, camera: OrthographicCamera) => void>(),
+    setDrawingBufferSize: vi.fn(),
+    render: vi.fn(),
+    dispose: vi.fn(),
+    forceContextLoss: vi.fn(),
+  };
+}
+
+const events = { resized: vi.fn(), context: vi.fn(), error: vi.fn() };
+let host: Element;
+let browser: EventTarget & {
+  devicePixelRatio: number;
+  matchMedia: ReturnType<typeof vi.fn<() => EventTarget>>;
+};
+let renderer: ReturnType<typeof fakeRenderer>;
+const observe = vi.fn(),
+  disconnect = vi.fn();
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  host = new Element();
+  browser = Object.assign(new EventTarget(), {
+    devicePixelRatio: 1,
+    matchMedia: vi.fn(() => new EventTarget()),
+  });
+  vi.stubGlobal("window", browser);
+  vi.stubGlobal("document", { createElement: () => new Element() });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe = observe;
+      disconnect = disconnect;
+    },
+  );
+  renderer = fakeRenderer();
+  openRenderer.mockReset().mockReturnValue(renderer);
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+const element = () => host as unknown as HTMLElement;
+function createOutput() {
+  const camera = new OrthographicCamera();
+  return {
+    camera,
+    output: createSceneRenderer(
+      element(),
+      "Arena",
+      new Scene(),
+      camera,
+      1.5,
+      events,
+    ),
+  };
+}
+
+it("sizes in CSS pixels, handles DPR-only changes and obeys WebGL limits", () => {
+  const { output, camera } = createOutput();
+  output.mount();
+  expect(output.projectionReady).toBe(false);
+  expect(renderer.compile).toHaveBeenCalledOnce();
+  expect(host.append).toHaveBeenCalledExactlyOnceWith(output.canvas);
+  expect(observe).toHaveBeenCalledExactlyOnceWith(host);
+  expect(output.resize()).toBe(true);
+  expect(renderer.setDrawingBufferSize).toHaveBeenLastCalledWith(1280, 800, 1);
+  expect(camera.right).toBe(12);
+  expect(camera.top).toBe(7.5);
+  browser.devicePixelRatio = 2;
+  browser.matchMedia.mock.results[0].value.dispatchEvent(new Event("change"));
+  expect(events.resized).toHaveBeenCalledOnce();
+  output.resize();
+  expect(renderer.setDrawingBufferSize).toHaveBeenLastCalledWith(1280, 800, 2);
+  expect(camera.right).toBe(12);
+  host.clientWidth = 4096;
+  host.clientHeight = 1024;
+  browser.dispatchEvent(new Event("resize"));
+  output.resize();
+  expect(renderer.setDrawingBufferSize).toHaveBeenLastCalledWith(4096, 1024, 1);
+  expect(camera.right).toBe(30);
+  host.clientWidth = 0;
+  browser.dispatchEvent(new Event("resize"));
+  expect(output.resize()).toBe(false);
+  expect(renderer.setDrawingBufferSize).toHaveBeenCalledTimes(3);
+  output.dispose();
+  browser.dispatchEvent(new Event("resize"));
+  browser.matchMedia.mock.results
+    .at(-1)!
+    .value.dispatchEvent(new Event("change"));
+  expect(disconnect).toHaveBeenCalledOnce();
+  expect(events.resized).toHaveBeenCalledTimes(3);
+  expect(output.resize()).toBe(false);
+});
+
+it("invalidates allocations on context loss and restores the same canvas at the current size", () => {
+  const { output } = createOutput();
+  const dispose = vi.fn();
+  output.resources.push({ dispose });
+  output.mount();
+  output.resize();
+  const lost = new Event("webglcontextlost", { cancelable: true });
+  output.canvas.dispatchEvent(lost);
+  output.canvas.dispatchEvent(lost);
+  expect(lost.defaultPrevented).toBe(true);
+  expect(output.resize()).toBe(false);
+  expect(dispose).toHaveBeenCalledOnce();
+  expect(events.context.mock.calls).toEqual([[false]]);
+  host.clientWidth = 640;
+  browser.devicePixelRatio = 2;
+  output.canvas.dispatchEvent(new Event("webglcontextrestored"));
+  output.resize();
+  expect(renderer.setDrawingBufferSize).toHaveBeenLastCalledWith(640, 800, 2);
+  expect(events.context.mock.calls).toEqual([[false], [true]]);
+  expect(renderer.compile).toHaveBeenCalledTimes(2);
+  output.dispose();
+  output.dispose();
+  output.canvas.dispatchEvent(new Event("webglcontextrestored"));
+  expect(dispose).toHaveBeenCalledTimes(2);
+  expect(renderer.dispose).toHaveBeenCalledOnce();
+  expect(renderer.forceContextLoss).toHaveBeenCalledOnce();
+  expect(output.resources).toHaveLength(0);
+});
+
+it("disposes a lost scene without invalidating the same allocations again", () => {
+  const { output } = createOutput();
+  const dispose = vi.fn();
+  output.resources.push({ dispose });
+  output.mount();
+  output.canvas.dispatchEvent(new Event("webglcontextlost"));
+  renderer.getContext().isContextLost.mockReturnValue(true);
+  output.dispose();
+  output.canvas.dispatchEvent(new Event("webglcontextrestored"));
+  expect(dispose).toHaveBeenCalledOnce();
+  expect(renderer.forceContextLoss).not.toHaveBeenCalled();
+  expect(renderer.compile).toHaveBeenCalledOnce();
+});
+
+it("reports a failed restoration without marking the scene available", () => {
+  const next = createOutput().output;
+  next.mount();
+  next.canvas.dispatchEvent(new Event("webglcontextlost"));
+  const failure = new Error("Program could not recover");
+  renderer.compile.mockImplementationOnce(() => {
+    throw failure;
+  });
+  next.canvas.dispatchEvent(new Event("webglcontextrestored"));
+  expect(events.error).toHaveBeenCalledExactlyOnceWith(failure);
+  expect(events.context.mock.calls).toEqual([[false]]);
+  expect(next.available).toBe(false);
+  next.dispose();
+  expect(renderer.forceContextLoss).toHaveBeenCalledOnce();
+});
+
+it.each([false, true])(
+  "uses Low sizing when antialiasing is unavailable (creation rejected: %s)",
+  (rejected) => {
+    browser.devicePixelRatio = 2;
+    renderer = fakeRenderer(false);
+    openRenderer.mockReturnValue(renderer);
+    if (rejected)
+      openRenderer.mockImplementationOnce(() => {
+        throw new Error("Selected context unavailable");
+      });
+    const { output } = createOutput();
+    output.mount();
+    expect(
+      openRenderer.mock.calls.map(([options]) => options.antialias),
+    ).toEqual(rejected ? [true, false] : [true]);
+    expect(host.append).toHaveBeenCalledExactlyOnceWith(output.canvas);
+    expect(output.resize()).toBe(true);
+    expect(renderer.setDrawingBufferSize).toHaveBeenLastCalledWith(
+      1280,
+      800,
+      1,
+    );
+    output.dispose();
+  },
+);
+
+it("leaves no mounted canvas or observer if WebGL 2 cannot initialize", () => {
+  openRenderer.mockImplementation(() => {
+    throw new Error("Unavailable");
+  });
+  expect(createOutput).toThrow("WebGL 2 is unavailable");
+  expect(openRenderer).toHaveBeenCalledTimes(2);
+  expect(host.append).not.toHaveBeenCalled();
+  expect(observe).not.toHaveBeenCalled();
+});
+
+it("cleans up a partial scene if initial preparation fails", () => {
+  const error = new Error("Shader preparation failed");
+  renderer.compile.mockImplementationOnce(() => {
+    throw error;
+  });
+  expect(() => createDevelopmentScene(element(), events)).toThrow(error);
+  expect(host.append).not.toHaveBeenCalled();
+  expect(renderer.dispose).toHaveBeenCalledOnce();
+  expect(renderer.forceContextLoss).toHaveBeenCalledOnce();
+});
+
+it("separates environment paint and keeps the same scene, projection and pools on run reset", () => {
+  const view = createDevelopmentScene(element(), events);
+  const [scene] = renderer.compile.mock.calls[0];
+  const solid = scene.getObjectByName("sorting-rail")!.children[0] as Mesh;
+  const weapon = scene.getObjectByName("weapon-socket")!.children[0] as Mesh;
+  expect(solid.material).not.toBe(weapon.material);
+  expect(solid.material).toMatchObject({ vertexColors: true, roughness: 0.86 });
+  expect(weapon.material).toMatchObject({
+    vertexColors: true,
+    roughness: 0.86,
+  });
+  const sim = new PlayerWorldSimulation(1 / 60);
+  const pointer = { inside: true, x: 720, y: 373 };
+  view.draw(sim.player, 0, true);
+  const aim = view.aim(pointer);
+  expect(aim).toBeDefined();
+  browser.devicePixelRatio = 2;
+  sim.reset();
+  view.draw(sim.player, 0, true);
+  expect(view.aim(pointer)).toEqual(aim);
+  expect(renderer.render.mock.calls[0]).toEqual(renderer.render.mock.calls[1]);
+  expect(renderer.compile).toHaveBeenCalledOnce();
+  expect(openRenderer).toHaveBeenCalledOnce();
+  view.dispose();
+  expect(view.aim(pointer)).toBeUndefined();
+});

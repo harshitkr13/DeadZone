@@ -19,7 +19,6 @@ import {
   Vector2,
   Vector3,
   Scene,
-  WebGLRenderer,
 } from "three";
 import {
   mvpRun,
@@ -27,44 +26,33 @@ import {
   type RunConfiguration,
 } from "../content/runConfiguration";
 import type { Player } from "../simulation/playerWorldSimulation";
-import { cameraBounds, pixelRatio } from "./viewport";
+import { createSceneRenderer, type SceneRendererEvents } from "./sceneRenderer";
+import { cameraBounds } from "./viewport";
 
 export function createDevelopmentScene(
   host: HTMLElement,
-  events: {
-    resized(): void;
-    context(available: boolean): void;
-  },
+  events: SceneRendererEvents,
   configuration: RunConfiguration = mvpRun,
 ) {
   const map = configuration.map;
   const previewScale = configuration.waves.some((w) => w.warningTicks)
     ? 1.5
     : 1;
-  function viewBounds(width: number, height: number) {
-    const bounds = cameraBounds(width, height);
-    if (!bounds) return null;
-    return {
-      left: bounds.left * previewScale,
-      right: bounds.right * previewScale,
-      top: bounds.top * previewScale,
-      bottom: bounds.bottom * previewScale,
-    };
-  }
-  const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", map.name + " arena and player");
-  canvas.setAttribute("role", "img");
-  const message = document.createElement("p");
-  message.setAttribute("role", "alert");
-
   const scene = new Scene();
   scene.background = new Color(0x202328);
   const camera = new OrthographicCamera(-5, 5, 5, -5, 0.1, 60);
   camera.position.set(10, 10, 10);
   camera.lookAt(0, 0, 0);
 
-  let renderer: WebGLRenderer | undefined;
-  let observer: ResizeObserver | undefined;
+  const output = createSceneRenderer(
+    host,
+    map.name + " arena and player",
+    scene,
+    camera,
+    previewScale,
+    events,
+  );
+  const { canvas, resources, dispose } = output;
   let enemies: ReturnType<typeof createEnemyPool>;
   let weaponAsset: ReturnType<typeof mountWeapon>,
     details: ReturnType<typeof createDetails>;
@@ -88,7 +76,7 @@ export function createDevelopmentScene(
   let centerX = 0,
     centerZ = 0;
   function aim(pointer?: { inside: boolean; x: number; y: number }) {
-    if (!pointer?.inside || lost || disposed || !lastWidth) return;
+    if (!pointer?.inside || !output.projectionReady) return;
     const bounds = canvas.getBoundingClientRect();
     if (
       !bounds.width ||
@@ -107,9 +95,9 @@ export function createDevelopmentScene(
     pointer: { inside: boolean; x: number; y: number },
     player: { x: number; z: number },
   ) {
-    if (!pointer.inside || lost || disposed) return;
+    if (!pointer.inside || !output.available) return;
     const { width, height } = canvas.getBoundingClientRect();
-    const region = viewBounds(width, height);
+    const region = cameraBounds(width, height, previewScale);
     if (!region) return;
     const horizontal =
       ((2 * pointer.x) / width - 1) * region.right * Math.SQRT1_2;
@@ -120,60 +108,8 @@ export function createDevelopmentScene(
       z: Math.max(-limit, Math.min(limit, player.z)) - horizontal + depth,
     };
   }
-  const resources: Array<{ dispose(): void }> = [];
-  let disposed = false;
-  let lost = false;
-  let needsResize = true;
-  let lastRatio = 0;
-  let lastWidth = 0;
-  let lastHeight = 0;
-
-  function resized() {
-    if (disposed) return;
-    needsResize = true;
-    if (!lost) events.resized();
-  }
-
-  function contextLost() {
-    if (disposed) return;
-    lost = true;
-    // Detach Three.js disposal listeners for the lost context before it rebuilds
-    // its GPU caches. The same CPU geometry and materials can then be uploaded again.
-    for (const resource of resources) resource.dispose();
-    message.textContent =
-      "Graphics context lost. Waiting for WebGL to recover. Reload if this persists.";
-    host.append(message);
-    events.context(false);
-  }
-
-  function contextRestored() {
-    if (disposed) return;
-    lost = false;
-    if (lastWidth && lastHeight)
-      renderer?.setViewport(0, 0, lastWidth, lastHeight);
-    needsResize = true;
-    renderer?.compile(scene, camera);
-    message.remove();
-    events.context(true);
-  }
-
   function draw(player: Player, elapsed: number, reset: boolean) {
-    if (disposed || lost || !renderer) return;
-    const ratio = pixelRatio(window.devicePixelRatio);
-    if (needsResize || ratio !== lastRatio) {
-      const { clientWidth: width, clientHeight: height } = host;
-      const bounds = viewBounds(width, height);
-      if (!bounds) return;
-      if (width !== lastWidth || height !== lastHeight || ratio !== lastRatio) {
-        Object.assign(camera, bounds);
-        camera.updateProjectionMatrix();
-        renderer.setDrawingBufferSize(width, height, ratio);
-        lastWidth = width;
-        lastHeight = height;
-        lastRatio = ratio;
-      }
-      needsResize = false;
-    }
+    if (!output.resize()) return;
     const { feedback } = player.combat;
     const reduced = host.classList.contains("reduce-motion");
     const motion = feedbackState.update(
@@ -307,32 +243,10 @@ export function createDevelopmentScene(
     centerZ += (Math.max(-limit, Math.min(limit, player.z)) - centerZ) * alpha;
     camera.position.set(centerX + 10, 10, centerZ + 10);
     camera.updateMatrixWorld();
-    renderer.render(scene, camera);
-  }
-
-  function dispose() {
-    if (disposed) return;
-    disposed = true;
-    const release = (action: () => void) => {
-      try {
-        action();
-      } catch (error) {
-        console.error("DeadZone scene cleanup failed", error);
-      }
-    };
-    release(() => observer?.disconnect());
-    canvas.removeEventListener("webglcontextlost", contextLost);
-    canvas.removeEventListener("webglcontextrestored", contextRestored);
-    window.removeEventListener("resize", resized);
-    for (const resource of resources) release(() => resource.dispose());
-    release(() => renderer?.dispose());
-    if (!lost) release(() => renderer?.forceContextLoss());
-    canvas.remove();
-    message.remove();
+    output.render();
   }
 
   try {
-    renderer = new WebGLRenderer({ canvas, antialias: true });
     const unit = new BoxGeometry(1, 1, 1);
     resources.push(unit);
     function material(color: number) {
@@ -367,9 +281,10 @@ export function createDevelopmentScene(
     }
     if (configuration.waves.some((w) => w.warningTicks))
       spawnMarker = ring(1.15);
-    const paint = material(0xffffff);
-    paint.vertexColors = true;
-    scene.add(buildEnvironment(map, paint, resources));
+    const environmentPaint = material(0xffffff),
+      paint = material(0xffffff);
+    environmentPaint.vertexColors = paint.vertexColors = true;
+    scene.add(buildEnvironment(map, environmentPaint, resources));
     operator = buildOperator(actor, paint, resources);
     weaponAsset = mountWeapon(
       configuration.weapon.id,
@@ -508,14 +423,7 @@ export function createDevelopmentScene(
       new AmbientLight(cool ? 0xc4e1ff : depot ? 0xd1e2fa : 0xe6ecff, 1.08),
       sun,
     );
-    canvas.addEventListener("webglcontextlost", contextLost);
-    canvas.addEventListener("webglcontextrestored", contextRestored);
-    // Prepare hidden projectile and effect variants before the first shot.
-    renderer.compile(scene, camera);
-    host.append(canvas);
-    observer = new ResizeObserver(resized);
-    observer.observe(host);
-    window.addEventListener("resize", resized);
+    output.mount();
   } catch (error) {
     dispose();
     throw error;

@@ -16,6 +16,7 @@ export function mountGame(
   presentation: typeof createDiagnostics = createDiagnostics,
   acceptsInput?: () => boolean,
   audio?: GameAudio,
+  onFailure?: (message: string) => void,
 ) {
   if (!(configuration instanceof RunConfiguration))
     throw new TypeError("Expected a validated run configuration");
@@ -103,11 +104,17 @@ export function mountGame(
         }
       },
       reportError(error) {
+        diagnostics?.dispose();
+        diagnostics = undefined;
         audio?.menu();
         console.error("DeadZone runtime failed", error);
-        errorMessage.textContent =
+        const message =
           "DeadZone could not run the scene. Check that WebGL 2 is available, then reload.";
-        host.append(errorMessage);
+        if (onFailure) onFailure(message);
+        else {
+          errorMessage.textContent = message;
+          host.append(errorMessage);
+        }
       },
     },
     configuration,
@@ -167,6 +174,7 @@ export function mountGame(
           if (game.state === "paused") game.redraw();
         },
         context: (available) => game.setContextAvailable(available),
+        error: (error) => game.fail(error),
       },
       configuration,
     );
