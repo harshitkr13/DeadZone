@@ -1,6 +1,6 @@
 # DeadZone project brain
 
-Phase 00 is complete and reviewed. The approved baseline is on private GitHub. Phase 01 is merged and its hosted CI passed. Phase 02 is merged. Phase 03 is merged. The [Phase 04 combat system](../phase-reports/04-combat-system.md) is merged. See the [Phase 02 report](../phase-reports/02-core-game-engine.md). The numbered specifications record the approved scope and platform choices. Unconfirmed bindings, encounter rules and tuning remain proposals.
+Phase 00 is complete and reviewed. The original baseline was hosted privately on GitHub. Phase 01 is merged and its hosted CI passed. Phase 02 is merged. Phase 03 is merged. The [Phase 04 combat system](../phase-reports/04-combat-system.md) is merged. See the [Phase 02 report](../phase-reports/02-core-game-engine.md). The numbered specifications record the approved scope and platform choices. Unconfirmed bindings, encounter rules and tuning remain proposals.
 
 ## Specifications
 
@@ -34,4 +34,6 @@ The local [Phase 05 encounter report](../phase-reports/05-enemy-ai.md) records P
 
 Phase 05 is merged. The local [Phase 06 survival implementation](../phase-reports/06-survival-mvp.md) adds three waves, collectible supplies, intermission purchases and run outcomes.
 
-Phases 06 and 07 are merged. Phase 08A through 08F are committed locally. [Phase 08G integration](../phase-reports/08g-production-presentation-integration.md) is implemented in the working tree for final review. Phase 09 has not begun.
+Phases 06 through 08 are merged. Phase 09A and 09B are committed locally on phase-09/testing-optimization. The developer granted conditional engineering acceptance for [Phase 09C](../phase-reports/09c-sustained-testing-and-release-readiness.md#conditional-engineering-acceptance-and-final-phase-09-review). Public deployment remains blocked pending release-candidate verification or separate developer acceptance of the outstanding requirements.
+
+The developer explicitly approved public visibility for harshitkr13/DeadZone for Phase 09C and all subsequent phases. Historical phase records describe visibility at the time they were written. Distribution licensing, external release authorization and submission eligibility remain separate decisions.

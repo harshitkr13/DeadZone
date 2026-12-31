@@ -42,16 +42,21 @@ it.each(campaignMaps)(
           const points = mesh.geometry.getAttribute("position");
           triangles += points.count / 3;
           if (!solid) return;
+          let maxX = -Infinity;
+          let maxZ = -Infinity;
+          let maxHeight = -Infinity;
+          // A shared bound holds for every raised vertex exactly when it holds
+          // for the maximum. Build Vitest matchers once per mesh and axis.
           for (let i = 0; i < points.count; i++) {
-            if (points.getY(i) <= 0.013) continue;
-            expect(Math.abs(points.getX(i))).toBeLessThanOrEqual(
-              solid.width / 2 + 1e-5,
-            );
-            expect(Math.abs(points.getZ(i))).toBeLessThanOrEqual(
-              solid.depth / 2 + 1e-5,
-            );
-            expect(points.getY(i)).toBeLessThanOrEqual(solid.height + 1e-5);
+            const height = points.getY(i);
+            if (height <= 0.013) continue;
+            maxX = Math.max(maxX, Math.abs(points.getX(i)));
+            maxZ = Math.max(maxZ, Math.abs(points.getZ(i)));
+            maxHeight = Math.max(maxHeight, height);
           }
+          expect(maxX).toBeLessThanOrEqual(solid.width / 2 + 1e-5);
+          expect(maxZ).toBeLessThanOrEqual(solid.depth / 2 + 1e-5);
+          expect(maxHeight).toBeLessThanOrEqual(solid.height + 1e-5);
         });
         expect(triangles).toBeGreaterThan(0);
       });

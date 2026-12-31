@@ -4,6 +4,11 @@ type Layout = { half: number; solids: readonly Solid[] };
 export class NavigationGrid {
   readonly size: number;
   readonly #open: Uint8Array;
+  #scratch?: {
+    cost: Int32Array;
+    prev: Int32Array;
+    closed: Uint8Array;
+  };
   constructor(
     readonly layout: Layout,
     readonly cell: number,
@@ -77,9 +82,13 @@ export class NavigationGrid {
     const h = (id: number) =>
       Math.abs((id % this.size) - (goal % this.size)) +
       Math.abs(Math.floor(id / this.size) - Math.floor(goal / this.size));
-    const cost = new Int32Array(this.#open.length).fill(-1),
-      prev = new Int32Array(cost.length),
-      closed = new Uint8Array(cost.length);
+    const { cost, prev, closed } = (this.#scratch ??= {
+      cost: new Int32Array(this.#open.length),
+      prev: new Int32Array(this.#open.length),
+      closed: new Uint8Array(this.#open.length),
+    });
+    cost.fill(-1);
+    closed.fill(0);
     // Integer f scores permit buckets. Manhattan consistency keeps the minimum monotonic.
     const buckets: number[][] = [];
     let score = h(start),

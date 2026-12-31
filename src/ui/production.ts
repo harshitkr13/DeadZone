@@ -7,7 +7,6 @@ import { GameAudio } from "../audio/audio";
 import { audioDefaults, saveAudio } from "../audio/preferences";
 import { previewWeapons } from "../content/contentPreview";
 import { ProgressionStorage } from "../content/progressionStorage";
-import { mountGame } from "../core/mountGame";
 import { SIMULATION_HZ } from "../core/fixedStepClock";
 import { createHud, shopOffers, atWaveLimit, type Actions } from "./combatHud";
 import { defaults, readPreferences, savePreferences } from "./preferences";
@@ -17,6 +16,7 @@ type Screen =
   | "title"
   | "mode"
   | "setup"
+  | "loading"
   | "active"
   | "pause"
   | "settings"
@@ -25,6 +25,19 @@ type Screen =
   | "result"
   | "confirm";
 export function startInterface(host: HTMLElement) {
+  let gameplay: Promise<typeof import("../core/mountGame")> | undefined;
+  let startGeneration = 0;
+  function loadGameplay() {
+    return (gameplay ??= import("../core/mountGame").catch((error: unknown) => {
+      gameplay = undefined;
+      throw error;
+    }));
+  }
+
+  function prefetchGameplay() {
+    void loadGameplay().catch(() => {});
+  }
+
   const audio = new GameAudio();
   const local = () => window.localStorage;
   const storage = new ProgressionStorage(local),
@@ -102,6 +115,7 @@ export function startInterface(host: HTMLElement) {
     host.querySelector("canvas")?.focus();
   }
   function leave() {
+    startGeneration++;
     stop?.();
     stop = undefined;
     session.retire();
@@ -130,7 +144,9 @@ export function startInterface(host: HTMLElement) {
     audio.menu();
     leave();
     open("title", "DEADZONE", "Survival operations");
-    button("Play", modes, true);
+    const play = button("Play", modes, true);
+    play.onpointerenter = prefetchGameplay;
+    play.onfocus = prefetchGameplay;
     button("Settings", () => settings(false));
     button("How to Play", help);
     const foot = element(
@@ -143,6 +159,7 @@ export function startInterface(host: HTMLElement) {
     element("span", "Build 0.1.0", foot);
   }
   function modes() {
+    prefetchGameplay();
     open("mode", "Select mode", "Operations");
     button(
       "Campaign",
@@ -524,11 +541,36 @@ export function startInterface(host: HTMLElement) {
       }
     },
   );
-  function start() {
+  async function start() {
+    if (screen === "loading" || screen === "active") return;
+    const fromPause = screen === "pause" || screen === "confirm";
+    const restore = fromPause ? pause : setup;
+    const generation = ++startGeneration;
+    open("loading", "Preparing run", "Operations");
+    element("p", "Loading gameplay...").setAttribute("role", "status");
+    button("Cancel", () => {
+      startGeneration++;
+      restore();
+    });
+    let mountGame;
+    try {
+      ({ mountGame } = await loadGameplay());
+    } catch {
+      if (generation !== startGeneration) return;
+      restore();
+      element(
+        "p",
+        "Gameplay could not load. Try starting again or reload.",
+      ).setAttribute("role", "alert");
+      focus(fromPause ? "Restart" : "Start run");
+      return;
+    }
+    if (generation !== startGeneration) return;
     let run;
     try {
       run = session.prepare(mapId, difficultyId, weaponId, mode);
     } catch {
+      restore();
       element("p", "Invalid or locked selection").setAttribute("role", "alert");
       return;
     }
@@ -635,7 +677,8 @@ export function startInterface(host: HTMLElement) {
       screen === "setup"
     )
       focusAndClick("Back");
-    else if (screen === "confirm") focusAndClick("Cancel");
+    else if (screen === "confirm" || screen === "loading")
+      focusAndClick("Cancel");
     else if (screen === "shop") focusAndClick("Pause");
   };
   function focusAndClick(name: string) {
