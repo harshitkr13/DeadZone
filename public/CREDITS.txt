@@ -1,0 +1,20 @@
+DeadZone V1.0 — portfolio release
+Publisher: Harshit Kumar
+
+The developer directed the project, reviewed milestones, and accepted the
+gameplay, visuals and audio. OpenAI Codex contributed substantially to the
+implementation, tests and documentation, and authored procedural visuals,
+effects, original music and sound synthesis. The repository's AI assistance
+log and asset registry document the work and editable sources.
+
+Third-party components and their license terms are listed in
+THIRD_PARTY_NOTICES.txt. Portfolio distribution terms are in LICENSE.txt.
+
+Release verification limits
+
+The developer accepted the available performance evidence for this portfolio
+release. Uninterrupted 15-minute foreground sessions on AC remain incomplete
+for Chrome and Edge. A genuine Firefox hidden-to-visible transition remains
+unverified. Historical frame stalls remain unexplained, and Vite still warns
+about the deferred gameplay chunk size. Sustained 60 FPS and comprehensive
+cross-browser verification are not claimed.
