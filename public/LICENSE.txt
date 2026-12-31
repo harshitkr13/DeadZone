@@ -1,0 +1,14 @@
+DeadZone V1.0 — Portfolio distribution terms
+Publisher: Harshit Kumar
+
+Harshit Kumar grants permission to access and view the authorized hosted
+version of DeadZone V1.0 and to play it in a browser free of charge, including
+browser copies necessary for that use.
+
+The publisher reserves other rights in first-party material to the extent
+those rights exist. This permission does not grant additional rights to
+redistribute, rehost, sublicense, or reuse first-party source code or assets.
+
+This permission does not limit rights provided by law, applicable GitHub terms,
+or the licenses of third-party components. Third-party components remain
+available under their own terms in THIRD_PARTY_NOTICES.txt.
