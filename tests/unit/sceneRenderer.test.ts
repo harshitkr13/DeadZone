@@ -1,4 +1,10 @@
-import { Mesh, OrthographicCamera, Scene } from "three";
+import {
+  Mesh,
+  OrthographicCamera,
+  Scene,
+  type BufferGeometry,
+  type MeshStandardMaterial,
+} from "three";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createDevelopmentScene } from "../../src/rendering/developmentScene";
 import { createSceneRenderer } from "../../src/rendering/sceneRenderer";
@@ -263,4 +269,47 @@ it("separates environment paint and keeps the same scene, projection and pools o
   expect(openRenderer).toHaveBeenCalledOnce();
   view.dispose();
   expect(view.aim(pointer)).toBeUndefined();
+});
+
+it("reuses receiving-bay textures across reset and restoration and releases each allocation once per context", () => {
+  const view = createDevelopmentScene(element(), events);
+  const [scene] = renderer.compile.mock.calls[0];
+  const bay = scene.getObjectByName("receiving")!.children[0] as Mesh<
+    BufferGeometry,
+    MeshStandardMaterial
+  >;
+  const material = bay.material;
+  const textures = new Set([
+    material.map!,
+    material.roughnessMap!,
+    material.bumpMap!,
+    material.emissiveMap!,
+  ]);
+  expect(textures.size).toBe(4);
+  const disposals = [...textures, material].map((resource) => {
+    const disposed = vi.fn();
+    resource.addEventListener("dispose", disposed);
+    return disposed;
+  });
+  const sim = new PlayerWorldSimulation(1 / 60);
+  view.draw(sim.player, 0, true);
+  sim.reset();
+  view.draw(sim.player, 0, true);
+  disposals.forEach((dispose) => expect(dispose).not.toHaveBeenCalled());
+  view.canvas.dispatchEvent(new Event("webglcontextlost"));
+  disposals.forEach((dispose) => expect(dispose).toHaveBeenCalledOnce());
+  view.canvas.dispatchEvent(new Event("webglcontextrestored"));
+  view.draw(sim.player, 0, false);
+  expect(bay.material).toBe(material);
+  expect(
+    new Set([
+      material.map!,
+      material.roughnessMap!,
+      material.bumpMap!,
+      material.emissiveMap!,
+    ]),
+  ).toEqual(textures);
+  view.dispose();
+  view.dispose();
+  disposals.forEach((dispose) => expect(dispose).toHaveBeenCalledTimes(2));
 });

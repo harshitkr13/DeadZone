@@ -110,6 +110,7 @@ export function buildEnvironment(
   map: MapDefinition,
   material: MeshStandardMaterial,
   resources: Resources,
+  receivingBay: "original" | "pbr" = "original",
 ) {
   const root = new Group();
   const cube = new BoxGeometry(),
@@ -187,7 +188,7 @@ export function buildEnvironment(
     let container = 0;
     for (const s of map.solids) {
       if (yard && s.id === "receiving") {
-        root.add(buildBay(s, material, resources));
+        root.add(buildBay(s, material, resources, receivingBay));
         continue;
       }
       const cluster = new Group();
