@@ -31,12 +31,18 @@ import {
   createIndustrialLighting,
   type LightingFeatures,
 } from "./industrialLighting";
+import {
+  cinematicGraphics,
+  createCinematicAtmosphere,
+  type CinemaFeatures,
+} from "./cinematicAtmosphere";
 
 export function createDevelopmentScene(
   host: HTMLElement,
   events: SceneRendererEvents,
   configuration: RunConfiguration = mvpRun,
   lightingFeatures: LightingFeatures = advancedLighting,
+  cinemaFeatures: CinemaFeatures = cinematicGraphics,
 ) {
   const map = configuration.map;
   const previewScale = configuration.waves.some((w) => w.warningTicks)
@@ -57,6 +63,7 @@ export function createDevelopmentScene(
     events,
   );
   const { canvas, resources, dispose } = output;
+  let cinema: ReturnType<typeof createCinematicAtmosphere>;
   let enemies: ReturnType<typeof createEnemyPool>;
   let weaponAsset: ReturnType<typeof mountWeapon>,
     details: ReturnType<typeof createDetails>;
@@ -116,6 +123,7 @@ export function createDevelopmentScene(
     if (!output.resize()) return;
     const { feedback } = player.combat;
     const reduced = host.classList.contains("reduce-motion");
+    cinema.setReducedMotion(reduced);
     const motion = feedbackState.update(
       player,
       configuration.weapon.id,
@@ -422,6 +430,12 @@ export function createDevelopmentScene(
       }
     }
     scene.add(actor);
+    cinema = createCinematicAtmosphere(
+      environment,
+      map,
+      cinemaFeatures,
+      host.classList.contains("reduce-motion"),
+    );
     output.mount(
       createIndustrialLighting(
         scene,
@@ -430,6 +444,7 @@ export function createDevelopmentScene(
         lightingFeatures,
         resources,
       ),
+      cinema,
     );
   } catch (error) {
     dispose();

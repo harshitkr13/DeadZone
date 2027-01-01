@@ -22,7 +22,7 @@ export interface SceneRendererEvents {
   error(error: unknown): void;
 }
 
-interface ContextResources {
+export interface SceneContextResources {
   prepare(
     renderer: WebGLRenderer,
     allowAdvanced: boolean,
@@ -84,7 +84,9 @@ export function createSceneRenderer(
   let height = 0;
   let bufferRatio = 0;
   let deviceRatio = 0;
-  let contextResources: ContextResources | undefined;
+  let lighting: SceneContextResources | undefined;
+  let presentation: SceneContextResources | undefined;
+  let presentationLive = false;
 
   function release(action: () => void) {
     try {
@@ -97,9 +99,16 @@ export function createSceneRenderer(
   function releaseContext() {
     if (!resourcesLive) return;
     resourcesLive = false;
-    release(() => contextResources?.release(renderer));
+    releasePresentation();
+    release(() => lighting?.release(renderer));
     // Drop the old context's Three.js listeners. CPU assets are reusable.
     for (const resource of resources) release(() => resource.dispose());
+  }
+
+  function releasePresentation() {
+    if (!presentationLive) return;
+    presentationLive = false;
+    release(() => presentation?.release(renderer));
   }
 
   function prepareContext() {
@@ -115,11 +124,17 @@ export function createSceneRenderer(
       ? graphics.maxPixelRatio
       : Math.min(graphics.maxPixelRatio, lowGraphics.maxPixelRatio);
     needsResize = true;
-    contextResources?.prepare(
-      renderer,
-      antialias,
-      Math.min(maxWidth, maxHeight),
-    );
+    const maxDimension = Math.min(maxWidth, maxHeight);
+    lighting?.prepare(renderer, antialias, maxDimension);
+    if (presentation && antialias) {
+      presentationLive = true;
+      try {
+        presentation.prepare(renderer, true, maxDimension);
+      } catch (error) {
+        releasePresentation();
+        console.warn("DeadZone is using direct presentation", error);
+      }
+    }
     // Prepare hidden projectile and effect variants before the first shot.
     renderer.compile(scene, camera);
   }
@@ -162,6 +177,7 @@ export function createSceneRenderer(
       // Three.js restores its own caches first. Rebuild scene GPU state before redraw.
       prepareContext();
     } catch (error) {
+      releaseContext();
       events.error(error);
       return;
     }
@@ -201,8 +217,12 @@ export function createSceneRenderer(
     get projectionReady() {
       return !disposed && !lost && width > 0;
     },
-    mount(lighting?: ContextResources) {
-      contextResources = lighting;
+    mount(
+      lightResources?: SceneContextResources,
+      presentationResources?: SceneContextResources,
+    ) {
+      lighting = lightResources;
+      presentation = presentationResources;
       prepareContext();
       canvas.addEventListener("webglcontextlost", contextLost);
       canvas.addEventListener("webglcontextrestored", contextRestored);

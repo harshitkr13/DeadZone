@@ -181,6 +181,61 @@ it("disposes a lost scene without invalidating the same allocations again", () =
   expect(renderer.compile).toHaveBeenCalledOnce();
 });
 
+it("prepares presentation after lighting and releases it before lighting", () => {
+  const { output } = createOutput();
+  const order: string[] = [];
+  const lighting = {
+    prepare: () => order.push("prepare lighting"),
+    release: () => order.push("release lighting"),
+  };
+  const presentation = {
+    prepare: () => order.push("prepare presentation"),
+    release: () => order.push("release presentation"),
+  };
+  output.mount(lighting, presentation);
+  output.canvas.dispatchEvent(new Event("webglcontextlost"));
+  output.canvas.dispatchEvent(new Event("webglcontextrestored"));
+  output.dispose();
+  expect(order).toEqual([
+    "prepare lighting",
+    "prepare presentation",
+    "release presentation",
+    "release lighting",
+    "prepare lighting",
+    "prepare presentation",
+    "release presentation",
+    "release lighting",
+  ]);
+});
+
+it("releases partial presentation setup and continues drawing directly", () => {
+  const { output } = createOutput();
+  const error = new Error("Presentation setup failed");
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const presentation = {
+    prepare: () => {
+      throw error;
+    },
+    release: vi.fn(),
+  };
+  try {
+    output.mount(undefined, presentation);
+    expect(presentation.release).toHaveBeenCalledOnce();
+    expect(warning).toHaveBeenCalledWith(
+      "DeadZone is using direct presentation",
+      error,
+    );
+    expect(output.resize()).toBe(true);
+    output.render();
+    expect(renderer.render).toHaveBeenCalledOnce();
+    expect(events.error).not.toHaveBeenCalled();
+  } finally {
+    output.dispose();
+    warning.mockRestore();
+  }
+  expect(presentation.release).toHaveBeenCalledOnce();
+});
+
 it("reports a failed restoration without marking the scene available", () => {
   const next = createOutput().output;
   next.mount();
