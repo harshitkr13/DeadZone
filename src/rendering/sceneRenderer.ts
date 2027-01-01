@@ -1,11 +1,41 @@
 import { WebGLRenderer, type OrthographicCamera, type Scene } from "three";
 import type { Resources } from "./assets/solidBatch";
+import type { GraphicsQuality } from "./graphicsQuality";
+import type { CinemaFeatures } from "./cinematicAtmosphere";
+import { radianceSize, shadowSize } from "./industrialLighting";
 import { cameraBounds, pixelRatio } from "./viewport";
 
 interface GraphicsConfiguration {
+  readonly quality?: GraphicsQuality;
   readonly antialias: boolean;
   readonly maxPixelRatio: number;
+  readonly maxPixels?: number;
+  readonly cinema?: CinemaFeatures;
 }
+
+export const qualityPresets = {
+  low: {
+    quality: "low",
+    antialias: false,
+    maxPixelRatio: 1,
+    maxPixels: 1_050_000,
+    cinema: { atmosphere: false, accents: false, fallbackFog: true },
+  },
+  balanced: {
+    quality: "balanced",
+    antialias: true,
+    maxPixelRatio: 1.25,
+    maxPixels: 1_600_000,
+    cinema: { atmosphere: true, accents: false, fallbackFog: true },
+  },
+  enhanced: {
+    quality: "enhanced",
+    antialias: true,
+    maxPixelRatio: 1.5,
+    maxPixels: 2_350_000,
+    cinema: { atmosphere: true, accents: true, fallbackFog: true },
+  },
+} as const satisfies Readonly<Record<GraphicsQuality, GraphicsConfiguration>>;
 
 const directGraphics: GraphicsConfiguration = {
   antialias: true,
@@ -36,11 +66,24 @@ function openRenderer(label: string, requested: GraphicsConfiguration) {
     const canvas = document.createElement("canvas");
     canvas.setAttribute("aria-label", label);
     canvas.setAttribute("role", "img");
-    const renderer = new WebGLRenderer({
-      canvas,
+    // Own the first acquisition. Three's diagnostic retry without attributes
+    // can otherwise leave a live context on the rejected canvas.
+    const context = canvas.getContext("webgl2", {
       antialias: graphics.antialias,
     });
-    return { canvas, renderer, graphics };
+    if (!context)
+      throw new Error("The requested WebGL 2 context is unavailable");
+    try {
+      const renderer = new WebGLRenderer({
+        canvas,
+        context,
+        antialias: graphics.antialias,
+      });
+      return { canvas, renderer, graphics };
+    } catch (error) {
+      context.getExtension("WEBGL_lose_context")?.loseContext();
+      throw error;
+    }
   }
 
   try {
@@ -65,7 +108,7 @@ export function createSceneRenderer(
   camera: OrthographicCamera,
   viewScale: number,
   events: SceneRendererEvents,
-  requested = directGraphics,
+  requested: GraphicsConfiguration = directGraphics,
 ) {
   const { canvas, renderer, graphics } = openRenderer(label, requested);
   const resources: Resources = [];
@@ -78,7 +121,7 @@ export function createSceneRenderer(
   let resourcesLive = true;
   let maxWidth = 0;
   let maxHeight = 0;
-  let maxRatio = graphics.maxPixelRatio;
+  let effective = graphics;
   let needsResize = true;
   let width = 0;
   let height = 0;
@@ -118,18 +161,26 @@ export function createSceneRenderer(
     const renderbuffer = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number;
     maxWidth = Math.min(viewport[0], renderbuffer);
     maxHeight = Math.min(viewport[1], renderbuffer);
+    const maxDimension = Math.min(maxWidth, maxHeight);
     const antialias =
       graphics.antialias && gl.getContextAttributes()?.antialias === true;
-    maxRatio = antialias
-      ? graphics.maxPixelRatio
-      : Math.min(graphics.maxPixelRatio, lowGraphics.maxPixelRatio);
+    const advanced =
+      antialias &&
+      (!requested.quality ||
+        (maxDimension >= shadowSize &&
+          renderer.capabilities?.maxCubemapSize >= radianceSize));
+    effective = advanced
+      ? graphics
+      : requested.quality
+        ? qualityPresets.low
+        : lowGraphics;
+    if (effective.quality) canvas.dataset.graphicsQuality = effective.quality;
     needsResize = true;
-    const maxDimension = Math.min(maxWidth, maxHeight);
-    lighting?.prepare(renderer, antialias, maxDimension);
-    if (presentation && antialias) {
+    lighting?.prepare(renderer, advanced, maxDimension);
+    if (presentation && (advanced || requested.quality)) {
       presentationLive = true;
       try {
-        presentation.prepare(renderer, true, maxDimension);
+        presentation.prepare(renderer, advanced, maxDimension);
       } catch (error) {
         releasePresentation();
         console.warn("DeadZone is using direct presentation", error);
@@ -188,12 +239,17 @@ export function createSceneRenderer(
 
   function resize() {
     if (disposed || lost) return false;
-    const ratio = pixelRatio(window.devicePixelRatio, maxRatio);
+    const ratio = pixelRatio(window.devicePixelRatio, effective.maxPixelRatio);
     if (!needsResize && ratio === deviceRatio) return true;
     const { clientWidth: nextWidth, clientHeight: nextHeight } = host;
     const bounds = cameraBounds(nextWidth, nextHeight, viewScale);
     if (!bounds) return false;
-    const scale = Math.min(ratio, maxWidth / nextWidth, maxHeight / nextHeight);
+    const scale = Math.min(
+      ratio,
+      maxWidth / nextWidth,
+      maxHeight / nextHeight,
+      Math.sqrt((effective.maxPixels ?? Infinity) / (nextWidth * nextHeight)),
+    );
     if (scale * Math.min(nextWidth, nextHeight) < 1) return false;
     if (nextWidth !== width || nextHeight !== height || scale !== bufferRatio) {
       Object.assign(camera, bounds);
@@ -216,6 +272,9 @@ export function createSceneRenderer(
     },
     get projectionReady() {
       return !disposed && !lost && width > 0;
+    },
+    get quality() {
+      return effective.quality;
     },
     mount(
       lightResources?: SceneContextResources,

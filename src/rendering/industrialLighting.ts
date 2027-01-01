@@ -22,6 +22,7 @@ export const advancedLighting = { environment: true, shadows: true } as const;
 export interface LightingFeatures {
   readonly environment: boolean;
   readonly shadows: boolean;
+  readonly lowCostFloor?: boolean;
 }
 
 const profiles = {
@@ -169,7 +170,10 @@ export function createIndustrialLighting(
       allowAdvanced: boolean,
       maxDimension: number,
     ) {
-      if (!allowAdvanced) return;
+      if (!allowAdvanced) {
+        if (features.lowCostFloor) floor.material = litFloor;
+        return;
+      }
       if (
         features.environment &&
         renderer.capabilities?.maxCubemapSize >= radianceSize

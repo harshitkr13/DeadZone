@@ -24,7 +24,11 @@ import {
   type RunConfiguration,
 } from "../content/runConfiguration";
 import type { Player } from "../simulation/playerWorldSimulation";
-import { createSceneRenderer, type SceneRendererEvents } from "./sceneRenderer";
+import {
+  createSceneRenderer,
+  qualityPresets,
+  type SceneRendererEvents,
+} from "./sceneRenderer";
 import { cameraBounds } from "./viewport";
 import {
   advancedLighting,
@@ -36,6 +40,7 @@ import {
   createCinematicAtmosphere,
   type CinemaFeatures,
 } from "./cinematicAtmosphere";
+import type { GraphicsQuality } from "./graphicsQuality";
 
 export function createDevelopmentScene(
   host: HTMLElement,
@@ -43,6 +48,7 @@ export function createDevelopmentScene(
   configuration: RunConfiguration = mvpRun,
   lightingFeatures: LightingFeatures = advancedLighting,
   cinemaFeatures: CinemaFeatures = cinematicGraphics,
+  quality?: GraphicsQuality,
 ) {
   const map = configuration.map;
   const previewScale = configuration.waves.some((w) => w.warningTicks)
@@ -53,6 +59,7 @@ export function createDevelopmentScene(
   const camera = new OrthographicCamera(-5, 5, 5, -5, 0.1, 60);
   camera.position.set(10, 10, 10);
   camera.lookAt(0, 0, 0);
+  const preset = quality ? qualityPresets[quality] : undefined;
 
   const output = createSceneRenderer(
     host,
@@ -61,6 +68,7 @@ export function createDevelopmentScene(
     camera,
     previewScale,
     events,
+    preset,
   );
   const { canvas, resources, dispose } = output;
   let cinema: ReturnType<typeof createCinematicAtmosphere>;
@@ -433,7 +441,7 @@ export function createDevelopmentScene(
     cinema = createCinematicAtmosphere(
       environment,
       map,
-      cinemaFeatures,
+      preset?.cinema ?? cinemaFeatures,
       host.classList.contains("reduce-motion"),
     );
     output.mount(
@@ -441,7 +449,7 @@ export function createDevelopmentScene(
         scene,
         map,
         environment,
-        lightingFeatures,
+        preset ? { ...lightingFeatures, lowCostFloor: true } : lightingFeatures,
         resources,
       ),
       cinema,
@@ -450,5 +458,20 @@ export function createDevelopmentScene(
     dispose();
     throw error;
   }
-  return { canvas, draw, aim, automaticAim, dispose };
+  return {
+    canvas,
+    draw,
+    aim,
+    automaticAim,
+    dispose,
+    get ready() {
+      return output.projectionReady;
+    },
+    get available() {
+      return output.available;
+    },
+    get quality() {
+      return output.quality;
+    },
+  };
 }

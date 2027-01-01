@@ -2,6 +2,10 @@ import type { RunOutcome } from "../simulation/playerWorldSimulation";
 import { mvpRun, RunConfiguration } from "../content/runConfiguration";
 import { createInputManager } from "../input/inputManager";
 import { createDevelopmentScene } from "../rendering/developmentScene";
+import {
+  defaultGraphicsQuality,
+  type GraphicsQuality,
+} from "../rendering/graphicsQuality";
 import { createDiagnostics } from "../ui/developmentDiagnostics";
 import { GameRuntime } from "./gameRuntime";
 
@@ -17,6 +21,7 @@ export function mountGame(
   acceptsInput?: () => boolean,
   audio?: GameAudio,
   onFailure?: (message: string) => void,
+  quality?: GraphicsQuality,
 ) {
   if (!(configuration instanceof RunConfiguration))
     throw new TypeError("Expected a validated run configuration");
@@ -29,6 +34,7 @@ export function mountGame(
   errorMessage.setAttribute("role", "alert");
 
   let scene: ReturnType<typeof createDevelopmentScene> | undefined;
+  let sceneRequest = quality;
   let input: ReturnType<typeof createInputManager> | undefined;
   let diagnostics: ReturnType<typeof createDiagnostics> | undefined;
   const debugWindow: DebugWindow = window;
@@ -144,6 +150,67 @@ export function mountGame(
     if (mounted.get(host) === dispose) mounted.delete(host);
   }
 
+  function openScene(requested?: GraphicsQuality) {
+    const view: ReturnType<typeof createDevelopmentScene> =
+      createDevelopmentScene(
+        host,
+        {
+          resized: () => {
+            if (scene === view && game.state === "paused") game.redraw();
+          },
+          context: (available) => {
+            if (scene === view) game.setContextAvailable(available);
+          },
+          error: (error) => {
+            if (scene === view) game.fail(error);
+          },
+        },
+        configuration,
+        undefined,
+        undefined,
+        requested,
+      );
+    return view;
+  }
+
+  function bindInput(view: ReturnType<typeof createDevelopmentScene>) {
+    return createInputManager(
+      view.canvas,
+      window,
+      () => game.togglePause(),
+      (p) => (game.state === "running" ? view.aim(p) : undefined),
+      acceptsInput,
+    );
+  }
+
+  function setGraphicsQuality(requested: GraphicsQuality) {
+    if (game.state !== "paused" || !scene) return false;
+    if (scene.available && sceneRequest === requested) return true;
+    let candidate: ReturnType<typeof createDevelopmentScene> | undefined;
+    const previous = scene;
+    let nextInput: ReturnType<typeof bindInput>;
+    try {
+      candidate = openScene(requested);
+      candidate.canvas.tabIndex = previous.canvas.tabIndex;
+      candidate.draw(game.player, 0, true);
+      if (!candidate.ready)
+        throw new Error("The new graphics surface could not draw");
+      nextInput = bindInput(candidate);
+    } catch (error) {
+      candidate?.dispose();
+      console.warn("DeadZone kept the previous graphics renderer", error);
+      return false;
+    }
+    const recovered = !previous.available;
+    input?.dispose();
+    scene = candidate;
+    sceneRequest = requested;
+    input = nextInput;
+    previous.dispose();
+    if (recovered) game.setContextAvailable(true);
+    return true;
+  }
+
   mounted.set(host, dispose);
   if (import.meta.env.DEV) debugWindow.render_game_to_text = readState;
   game.start(() => {
@@ -167,24 +234,15 @@ export function mountGame(
       configuration,
       !!onOutcome,
     );
-    scene = createDevelopmentScene(
-      host,
-      {
-        resized: () => {
-          if (game.state === "paused") game.redraw();
-        },
-        context: (available) => game.setContextAvailable(available),
-        error: (error) => game.fail(error),
-      },
-      configuration,
-    );
-    input = createInputManager(
-      scene.canvas,
-      window,
-      () => game.togglePause(),
-      (p) => (game.state === "running" ? scene?.aim(p) : undefined),
-      acceptsInput,
-    );
+    try {
+      scene = openScene(quality);
+    } catch (error) {
+      if (!quality || quality === defaultGraphicsQuality) throw error;
+      console.warn("DeadZone is starting with Low graphics", error);
+      scene = openScene(defaultGraphicsQuality);
+      sceneRequest = defaultGraphicsQuality;
+    }
+    input = bindInput(scene);
     game.setHidden(document.hidden);
     document.addEventListener(
       "visibilitychange",
@@ -204,5 +262,8 @@ export function mountGame(
     window.addEventListener("blur", () => game.pause(), options);
   });
   if (game.state === "paused") game.redraw();
-  return dispose;
+  return Object.assign(dispose, {
+    setGraphicsQuality,
+    graphicsQuality: () => scene?.quality,
+  });
 }

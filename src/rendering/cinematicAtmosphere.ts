@@ -14,6 +14,7 @@ import type { SceneContextResources } from "./sceneRenderer";
 export interface CinemaFeatures {
   readonly atmosphere: boolean;
   readonly accents: boolean;
+  readonly fallbackFog?: boolean;
 }
 
 export const cinematicGraphics: CinemaFeatures = {
@@ -64,8 +65,24 @@ function gradeEnvironment(
   environment: Group,
   mapId: string,
   profile: AtmosphereProfile,
+  fogOnly: boolean,
 ) {
   const fogColor = new Color(profile.fog);
+  const depthAndColor = fogOnly
+    ? "vec3 film = gl_FragColor.rgb;"
+    : `
+      vec3 light = gl_FragColor.rgb;
+      vec3 film = mix(light, ACESFilmicToneMapping(light), 0.56);
+      float highlight = smoothstep(0.09, 0.56, dot(film, vec3(0.2126, 0.7152, 0.0722)));
+      film *= 1.0 + vec3(${profile.tint.toFixed(3)}, 0.018, ${profile.cool.toFixed(3)}) * highlight;
+    `;
+  const fog = `
+    float haze = ${(fogOnly ? 0.08 : profile.density).toFixed(3)} * smoothstep(14.0, ${profile.end.toFixed(1)}, cinemaDepth);
+    gl_FragColor.rgb = mix(film, vec3(${fogColor
+      .toArray()
+      .map((channel) => channel.toFixed(5))
+      .join(",")}), haze);
+  `;
   const materials = new Set<MeshStandardMaterial>();
   environment.traverse((object) => {
     if (
@@ -91,24 +108,12 @@ function gradeEnvironment(
       shader.fragmentShader = shader.fragmentShader
         .replace(
           "void main()",
-          `${aces}\nvarying float cinemaDepth;\nvoid main()`,
+          `${fogOnly ? "" : aces}\nvarying float cinemaDepth;\nvoid main()`,
         )
-        .replace(
-          "#include <tonemapping_fragment>",
-          `
-          vec3 light = gl_FragColor.rgb;
-          vec3 film = mix(light, ACESFilmicToneMapping(light), 0.56);
-          float highlight = smoothstep(0.09, 0.56, dot(film, vec3(0.2126, 0.7152, 0.0722)));
-          film *= 1.0 + vec3(${profile.tint.toFixed(3)}, 0.018, ${profile.cool.toFixed(3)}) * highlight;
-          float haze = ${profile.density.toFixed(3)} * smoothstep(14.0, ${profile.end.toFixed(1)}, cinemaDepth);
-          gl_FragColor.rgb = mix(film, vec3(${fogColor
-            .toArray()
-            .map((channel) => channel.toFixed(5))
-            .join(",")}), haze);
-          `,
-        );
+        .replace("#include <tonemapping_fragment>", depthAndColor + fog);
     };
-    material.customProgramCacheKey = () => `${key}/cinema-${mapId}`;
+    material.customProgramCacheKey = () =>
+      fogOnly ? `${key}/fog-${mapId}` : `${key}/cinema-${mapId}`;
     material.needsUpdate = true;
     restore.push(() => {
       material.onBeforeCompile = compile;
@@ -234,9 +239,10 @@ export function createCinematicAtmosphere(
   return {
     prepare(_renderer, allowAdvanced) {
       const profile = profiles[map.id];
-      if (!allowAdvanced || !features.atmosphere || !profile) return;
-      restoreGrade = gradeEnvironment(environment, map.id, profile);
-      if (features.accents) {
+      const filmic = allowAdvanced && features.atmosphere;
+      if (!profile || (!filmic && !features.fallbackFog)) return;
+      restoreGrade = gradeEnvironment(environment, map.id, profile, !filmic);
+      if (filmic && features.accents) {
         releaseAccents = mountAccents(map, accents);
         environment.add(accents);
       }

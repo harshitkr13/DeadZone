@@ -153,4 +153,29 @@ describe("industrial cinematic atmosphere", () => {
     expect(material.onBeforeCompile).not.toBe(original);
     gradeOnly.release(renderer);
   });
+
+  it("applies only the inexpensive fog on the configured Low fallback", () => {
+    const { ground, material, actor } = fixture();
+    const cinema = createCinematicAtmosphere(
+      ground,
+      freightDepot,
+      { ...cinematicGraphics, fallbackFog: true },
+      false,
+    );
+    cinema.prepare(renderer, false, 4096);
+    const shader = {
+      vertexShader: "void main() { #include <project_vertex> }",
+      fragmentShader:
+        "void main() { #include <tonemapping_fragment> #include <colorspace_fragment> }",
+    } as Parameters<typeof material.onBeforeCompile>[0];
+    material.onBeforeCompile(shader, renderer);
+    expect(shader.fragmentShader).toContain("0.080 * smoothstep");
+    expect(shader.fragmentShader).not.toContain("ACESFilmicToneMapping");
+    expect(material.customProgramCacheKey()).toContain("fog-freight-depot");
+    expect(ground.children).toHaveLength(2);
+    expect(actor.onBeforeCompile).toBe(
+      MeshStandardMaterial.prototype.onBeforeCompile,
+    );
+    cinema.release(renderer);
+  });
 });

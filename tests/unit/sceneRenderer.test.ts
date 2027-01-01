@@ -7,10 +7,14 @@ import {
 } from "three";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createDevelopmentScene } from "../../src/rendering/developmentScene";
-import { createSceneRenderer } from "../../src/rendering/sceneRenderer";
+import {
+  createSceneRenderer,
+  qualityPresets,
+} from "../../src/rendering/sceneRenderer";
 import { PlayerWorldSimulation } from "../../src/simulation/playerWorldSimulation";
 
 const openRenderer = vi.hoisted(() => vi.fn());
+const acquireContext = vi.fn();
 vi.mock("three", async (importOriginal) => ({
   ...(await importOriginal<typeof import("three")>()),
   WebGLRenderer: class {
@@ -21,12 +25,14 @@ vi.mock("three", async (importOriginal) => ({
 }));
 
 class Element extends EventTarget {
+  dataset: Record<string, string> = {};
   clientWidth = 1280;
   clientHeight = 800;
   textContent = "";
   setAttribute = vi.fn();
   append = vi.fn();
   remove = vi.fn();
+  getContext = acquireContext;
   classList = { contains: () => false };
   getBoundingClientRect() {
     return { width: this.clientWidth, height: this.clientHeight };
@@ -35,15 +41,19 @@ class Element extends EventTarget {
 
 function fakeRenderer(antialias = true) {
   const limits = new Int32Array([4096, 4096]);
+  const loseContext = vi.fn();
   const context = {
     MAX_VIEWPORT_DIMS: 1,
     MAX_RENDERBUFFER_SIZE: 2,
     getParameter: (key: number) => (key === 1 ? limits : 4096),
     getContextAttributes: () => ({ antialias }),
+    getExtension: () => ({ loseContext }),
     isContextLost: vi.fn(() => false),
   };
   return {
     limits,
+    loseContext,
+    capabilities: { maxCubemapSize: 4096 },
     getContext: () => context,
     compile: vi.fn<(scene: Scene, camera: OrthographicCamera) => void>(),
     setDrawingBufferSize: vi.fn(),
@@ -80,6 +90,7 @@ beforeEach(() => {
     },
   );
   renderer = fakeRenderer();
+  acquireContext.mockReset().mockImplementation(() => renderer.getContext());
   openRenderer.mockReset().mockReturnValue(renderer);
 });
 
@@ -284,8 +295,93 @@ it("leaves no mounted canvas or observer if WebGL 2 cannot initialize", () => {
   });
   expect(createOutput).toThrow("WebGL 2 is unavailable");
   expect(openRenderer).toHaveBeenCalledTimes(2);
+  expect(renderer.loseContext).toHaveBeenCalledTimes(2);
   expect(host.append).not.toHaveBeenCalled();
   expect(observe).not.toHaveBeenCalled();
+});
+
+it("requests only explicit context attributes and owns only the supported fallback context", () => {
+  acquireContext.mockReturnValueOnce(null);
+  const output = createOutput().output;
+  output.mount();
+  expect(acquireContext.mock.calls).toEqual([
+    ["webgl2", { antialias: true }],
+    ["webgl2", { antialias: false }],
+  ]);
+  expect(openRenderer).toHaveBeenCalledOnce();
+  expect(openRenderer.mock.calls[0][0].context).toBe(renderer.getContext());
+  output.dispose();
+});
+
+it.each([
+  ["low", 1, false],
+  ["balanced", 1.25, true],
+  ["enhanced", 1.5, true],
+] as const)(
+  "bounds %s buffers without altering the CSS projection",
+  (quality, ratio, advanced) => {
+    browser.devicePixelRatio = 2;
+    const camera = new OrthographicCamera();
+    const preset = qualityPresets[quality];
+    const output = createSceneRenderer(
+      element(),
+      "Arena",
+      new Scene(),
+      camera,
+      1.5,
+      events,
+      preset,
+    );
+    const prepare = vi.fn();
+    output.mount(undefined, { prepare, release: vi.fn() });
+    expect(output.quality).toBe(quality);
+    expect(openRenderer.mock.calls[0][0].antialias).toBe(advanced);
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(renderer, advanced, 4096);
+    expect(output.resize()).toBe(true);
+    expect(renderer.setDrawingBufferSize).toHaveBeenLastCalledWith(
+      1280,
+      800,
+      ratio,
+    );
+    expect(camera.right).toBe(12);
+    host.clientWidth = 2560;
+    host.clientHeight = 1600;
+    browser.dispatchEvent(new Event("resize"));
+    output.resize();
+    const scale = Math.sqrt(preset.maxPixels / (2560 * 1600));
+    expect(renderer.setDrawingBufferSize).toHaveBeenLastCalledWith(
+      2560,
+      1600,
+      scale,
+    );
+    expect(camera.right).toBe(12);
+    output.dispose();
+  },
+);
+
+it("falls back to Low on inadequate GPU limits and restores the requested tier when available", () => {
+  renderer.capabilities.maxCubemapSize = 16;
+  const out = createSceneRenderer(
+    element(),
+    "Arena",
+    new Scene(),
+    new OrthographicCamera(),
+    1.5,
+    events,
+    qualityPresets.enhanced,
+  );
+  const prepare = vi.fn();
+  out.mount(undefined, { prepare, release: vi.fn() });
+  expect(out.quality).toBe("low");
+  expect(out.canvas.dataset.graphicsQuality).toBe("low");
+  expect(prepare).toHaveBeenLastCalledWith(renderer, false, 4096);
+  out.canvas.dispatchEvent(new Event("webglcontextlost"));
+  renderer.capabilities.maxCubemapSize = 4096;
+  out.canvas.dispatchEvent(new Event("webglcontextrestored"));
+  expect(out.quality).toBe("enhanced");
+  expect(out.canvas.dataset.graphicsQuality).toBe("enhanced");
+  expect(prepare).toHaveBeenLastCalledWith(renderer, true, 4096);
+  out.dispose();
 });
 
 it("cleans up a partial scene if initial preparation fails", () => {
