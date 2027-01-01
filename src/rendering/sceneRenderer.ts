@@ -22,6 +22,15 @@ export interface SceneRendererEvents {
   error(error: unknown): void;
 }
 
+interface ContextResources {
+  prepare(
+    renderer: WebGLRenderer,
+    allowAdvanced: boolean,
+    maxDimension: number,
+  ): void;
+  release(renderer: WebGLRenderer): void;
+}
+
 function openRenderer(label: string, requested: GraphicsConfiguration) {
   function open(graphics: GraphicsConfiguration) {
     const canvas = document.createElement("canvas");
@@ -75,6 +84,7 @@ export function createSceneRenderer(
   let height = 0;
   let bufferRatio = 0;
   let deviceRatio = 0;
+  let contextResources: ContextResources | undefined;
 
   function release(action: () => void) {
     try {
@@ -87,6 +97,7 @@ export function createSceneRenderer(
   function releaseContext() {
     if (!resourcesLive) return;
     resourcesLive = false;
+    release(() => contextResources?.release(renderer));
     // Drop the old context's Three.js listeners. CPU assets are reusable.
     for (const resource of resources) release(() => resource.dispose());
   }
@@ -98,11 +109,17 @@ export function createSceneRenderer(
     const renderbuffer = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number;
     maxWidth = Math.min(viewport[0], renderbuffer);
     maxHeight = Math.min(viewport[1], renderbuffer);
-    maxRatio =
-      graphics.antialias && !gl.getContextAttributes()?.antialias
-        ? Math.min(graphics.maxPixelRatio, lowGraphics.maxPixelRatio)
-        : graphics.maxPixelRatio;
+    const antialias =
+      graphics.antialias && gl.getContextAttributes()?.antialias === true;
+    maxRatio = antialias
+      ? graphics.maxPixelRatio
+      : Math.min(graphics.maxPixelRatio, lowGraphics.maxPixelRatio);
     needsResize = true;
+    contextResources?.prepare(
+      renderer,
+      antialias,
+      Math.min(maxWidth, maxHeight),
+    );
     // Prepare hidden projectile and effect variants before the first shot.
     renderer.compile(scene, camera);
   }
@@ -184,7 +201,8 @@ export function createSceneRenderer(
     get projectionReady() {
       return !disposed && !lost && width > 0;
     },
-    mount() {
+    mount(lighting?: ContextResources) {
+      contextResources = lighting;
       prepareContext();
       canvas.addEventListener("webglcontextlost", contextLost);
       canvas.addEventListener("webglcontextrestored", contextRestored);

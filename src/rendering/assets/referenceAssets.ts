@@ -193,6 +193,12 @@ export function buildBay(
     finish === "pbr" ? (sharedBayPaint ?? createBayMaterial(resources)) : mat,
     resources,
   );
-  if (finish === "pbr") applyBayUvs(mesh.geometry, surfaces);
+  if (finish === "pbr") {
+    applyBayUvs(mesh.geometry, surfaces);
+    // The shared scene variant uses the same shader as other cover. White
+    // tints let the approved receiving-bay atlas supply its original color.
+    if (sharedBayPaint?.vertexColors)
+      mesh.geometry.getAttribute("color").array.fill(1);
+  }
   return group;
 }

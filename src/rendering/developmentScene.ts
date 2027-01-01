@@ -5,10 +5,8 @@ import { buildEnvironment } from "./assets/industrialEnvironment";
 import { buildOperator } from "./assets/referenceAssets";
 import { projectileCapacity } from "../combat/projectiles";
 import {
-  AmbientLight,
   BoxGeometry,
   Color,
-  DirectionalLight,
   Mesh,
   MeshStandardMaterial,
   OrthographicCamera,
@@ -28,11 +26,17 @@ import {
 import type { Player } from "../simulation/playerWorldSimulation";
 import { createSceneRenderer, type SceneRendererEvents } from "./sceneRenderer";
 import { cameraBounds } from "./viewport";
+import {
+  advancedLighting,
+  createIndustrialLighting,
+  type LightingFeatures,
+} from "./industrialLighting";
 
 export function createDevelopmentScene(
   host: HTMLElement,
   events: SceneRendererEvents,
   configuration: RunConfiguration = mvpRun,
+  lightingFeatures: LightingFeatures = advancedLighting,
 ) {
   const map = configuration.map;
   const previewScale = configuration.waves.some((w) => w.warningTicks)
@@ -284,7 +288,13 @@ export function createDevelopmentScene(
     const environmentPaint = material(0xffffff),
       paint = material(0xffffff);
     environmentPaint.vertexColors = paint.vertexColors = true;
-    scene.add(buildEnvironment(map, environmentPaint, resources, "industrial"));
+    const environment = buildEnvironment(
+      map,
+      environmentPaint,
+      resources,
+      "industrial",
+    );
+    scene.add(environment);
     operator = buildOperator(actor, paint, resources);
     weaponAsset = mountWeapon(
       configuration.weapon.id,
@@ -411,19 +421,16 @@ export function createDevelopmentScene(
         bolts.push(mesh);
       }
     }
-    const cool = map.id === "pumping-station",
-      depot = map.id === "freight-depot";
-    const sun = new DirectionalLight(
-      cool ? 0xe3f3ff : depot ? 0xfff2dd : 0xffe6bb,
-      3.2,
+    scene.add(actor);
+    output.mount(
+      createIndustrialLighting(
+        scene,
+        map,
+        environment,
+        lightingFeatures,
+        resources,
+      ),
     );
-    sun.position.set(-3, 7, 5);
-    scene.add(
-      actor,
-      new AmbientLight(cool ? 0xc4e1ff : depot ? 0xd1e2fa : 0xe6ecff, 1.08),
-      sun,
-    );
-    output.mount();
   } catch (error) {
     dispose();
     throw error;

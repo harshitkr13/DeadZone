@@ -306,6 +306,7 @@ export function buildEnvironment(
   const yard = map.id === "salvage-yard",
     station = map.id === "pumping-station";
   const bayPaint = detailed ? createBayMaterial(resources) : undefined;
+  if (bayPaint) bayPaint.vertexColors = true;
   const scenePaint = bayPaint ? (yard ? bayPaint.clone() : bayPaint) : material;
   if (detailed) {
     scenePaint.name = "industrial-environment";
