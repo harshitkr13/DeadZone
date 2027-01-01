@@ -1,5 +1,11 @@
 import { Group, MeshStandardMaterial } from "three";
 import type { Solid } from "../../world/salvageYard";
+import {
+  applyBayUvs,
+  createBayMaterial,
+  type BayFinish,
+  type BaySurface,
+} from "./bayMaterials";
 import { Shapes, type Resources } from "./solidBatch";
 
 const graphite = 0x20262b,
@@ -104,10 +110,34 @@ export function buildBay(
   s: Solid,
   mat: MeshStandardMaterial,
   resources: Resources,
+  finish: "original" | "pbr" = "original",
+  sharedBayPaint?: MeshStandardMaterial,
 ) {
   const group = new Group();
+  group.name = s.id;
   group.position.set(s.x, 0, s.z);
   const b = new Shapes();
+  const surfaces: BaySurface[] = [];
+  function add(
+    center: BaySurface["center"],
+    size: BaySurface["size"],
+    color: number,
+    finishKind: BayFinish,
+    taper?: number,
+    clip?: number,
+  ) {
+    const [x, y, z] = center;
+    const [w, h, d] = size;
+    b.part(x, y, z, w, h, d, color, taper, clip);
+    if (finish === "pbr") {
+      surfaces.push({
+        center,
+        size,
+        finish: finishKind,
+        end: b.coordinateCount / 3,
+      });
+    }
+  }
   // Fractions keep all raised details inside the authoritative solid.
   const part = (
     x: number,
@@ -117,43 +147,58 @@ export function buildBay(
     h: number,
     d: number,
     c: number,
+    finishKind: BayFinish,
   ) =>
-    b.part(
-      x * s.width,
-      y * s.height,
-      z * s.depth,
-      w * s.width,
-      h * s.height,
-      d * s.depth,
+    add(
+      [x * s.width, y * s.height, z * s.depth],
+      [w * s.width, h * s.height, d * s.depth],
       c,
+      finishKind,
       0.98,
       0.07,
     );
-  part(0, 0.21, 0, 1, 0.42, 0.96, pale);
-  part(0, 0.63, 0, 0.98, 0.65, 0.985, green);
-  part(0, 0.963, 0, 0.94, 0.055, 0.93, graphite);
+  part(0, 0.21, 0, 1, 0.42, 0.96, pale, "concrete");
+  part(0, 0.63, 0, 0.98, 0.65, 0.985, green, "paintedSteel");
+  part(0, 0.963, 0, 0.94, 0.055, 0.93, graphite, "cargo");
   for (let i = -4; i <= 4; i++)
-    part(i * 0.099, 0.983, 0, 0.062, 0.034, 0.85, steel);
+    part(i * 0.099, 0.983, 0, 0.062, 0.034, 0.85, steel, "exposedSteel");
   for (const sign of [-1, 1]) {
-    part(sign * 0.48, 0.51, 0.46, 0.04, 0.93, 0.08, steel);
-    part(sign * 0.477, 0.51, 0.38, 0.046, 0.92, 0.12, steel);
-    part(sign * 0.31, 0.36, 0.474, 0.18, 0.18, 0.052, graphite);
-    part(sign * 0.31, 0.68, 0.493, 0.19, 0.23, 0.014, green);
+    part(sign * 0.48, 0.51, 0.46, 0.04, 0.93, 0.08, steel, "exposedSteel");
+    part(sign * 0.477, 0.51, 0.38, 0.046, 0.92, 0.12, steel, "exposedSteel");
+    part(sign * 0.31, 0.36, 0.474, 0.18, 0.18, 0.052, graphite, "rubber");
+    part(sign * 0.31, 0.68, 0.493, 0.19, 0.23, 0.014, green, "paintedSteel");
   }
-  part(0, 0.44, 0.493, 0.32, 0.29, 0.008, graphite);
-  part(0, 0.44, 0.498, 0.29, 0.245, 0.004, steel);
+  part(0, 0.44, 0.493, 0.32, 0.29, 0.008, graphite, "rubber");
+  part(0, 0.44, 0.498, 0.29, 0.245, 0.004, steel, "exposedSteel");
   for (let i = 0; i < 3; i++)
-    part(-0.14 + i * 0.039, 0.77, 0.497, 0.023, 0.08, 0.006, amber);
-  for (const x of [-0.31, -0.2, 0.2, 0.31])
-    b.part(
-      x * s.width,
+    part(
+      -0.14 + i * 0.039,
+      0.77,
+      0.497,
+      0.023,
+      0.08,
       0.006,
-      s.depth / 2 + 0.24,
-      0.27,
-      0.012,
-      0.065,
-      0xb5985f,
+      amber,
+      i === 1 ? "indicator" : "marking",
     );
-  b.mount(group, mat, resources);
+  for (const x of [-0.31, -0.2, 0.2, 0.31])
+    add(
+      [x * s.width, 0.006, s.depth / 2 + 0.24],
+      [0.27, 0.012, 0.065],
+      0xb5985f,
+      "marking",
+    );
+  const mesh = b.mount(
+    group,
+    finish === "pbr" ? (sharedBayPaint ?? createBayMaterial(resources)) : mat,
+    resources,
+  );
+  if (finish === "pbr") {
+    applyBayUvs(mesh.geometry, surfaces);
+    // The shared scene variant uses the same shader as other cover. White
+    // tints let the approved receiving-bay atlas supply its original color.
+    if (sharedBayPaint?.vertexColors)
+      mesh.geometry.getAttribute("color").array.fill(1);
+  }
   return group;
 }

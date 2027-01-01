@@ -38,6 +38,13 @@
 .game-menu footer {
   margin: 0;
 }
+.settings-controls {
+  display: grid;
+  gap: 0.65rem;
+}
+.settings-controls output:empty {
+  position: absolute;
+}
 .game-menu h1 {
   font: 800 clamp(2rem, 5vw, 3.75rem)/1 var(--display);
   letter-spacing: -0.045em;

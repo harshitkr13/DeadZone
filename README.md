@@ -1,6 +1,8 @@
-# DeadZone V1.0
+# DeadZone V1.0.1 release candidate
 
-[Play DeadZone in your browser](https://deadzone-emi.pages.dev/)
+[Play the published V1.0.0 build in your browser](https://deadzone-emi.pages.dev/)
+
+V1.0.1 is the interim graphics candidate. It adds selectable rendering quality and procedural industrial presentation to the existing campaign and Endless mode. The larger environment, character and visual redesign is planned for V1.1.0 under Phase 12. [V1.0.1 release notes](docs/phase-reports/11h-v1.0.1-release-notes.md) · [Candidate verification](docs/phase-reports/11h-v1.0.1-release-readiness.md).
 
 DeadZone is a single-player isometric 3D survival game. Fight waves of enemies, collect supplies under fire, and spend them between waves on ammunition, healing, or damage upgrades. The original industrial art direction uses procedural machinery, freight containers, salvage structures, characters, and weapons, with a graphite-and-amber interface and synthesized music and sound.
 
@@ -20,7 +22,7 @@ DeadZone is a single-player isometric 3D survival game. Fight waves of enemies, 
 | R | Reload |
 | Escape or Pause | Open the pause menu to resume, change settings, restart, or return to title |
 
-The runtime pauses when the window loses focus, the tab is hidden, or WebGL is lost. Resume explicitly when play is available again. Audio activates after a trusted input gesture. Settings include separate volume controls, reduced motion, and a larger combat HUD.
+The runtime pauses when the window loses focus, the tab is hidden, or WebGL is lost. Resume explicitly when play is available again. Audio activates after a trusted input gesture. The local candidate's Settings include Graphics Quality, separate volume controls, reduced motion and a larger combat HUD. Low is the current default.
 
 ## Architecture
 

@@ -17,3 +17,5 @@ Each phase requires explicit authorization. Codex implements and verifies approv
 | 10 Release and submission | 09 | Build verification, rights and attribution | Codex builds from a clean checkout, plays release candidate and audits source, history, disclosures and rights. **Production release:** developer signs off on playable package and evidence. External submission requires authorization. |
 
 Phase 07 integration evidence and carried-forward work are recorded in the [Phase 07F report](../phase-reports/07f-integration-and-verification.md). Hosted CI follows separate publication authorization.
+
+Phase 11 closes the interim V1.0.1 graphics candidate and its verification. The major environment, character and visual redesign is reserved for V1.1.0 under Phase 12 and requires separate implementation authorization. [V1.0.1 readiness](../phase-reports/11h-v1.0.1-release-readiness.md).

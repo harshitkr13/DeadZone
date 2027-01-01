@@ -4,12 +4,12 @@ import {
   difficulties,
 } from "../content/campaign";
 import { GameAudio } from "../audio/audio";
-import { audioDefaults, saveAudio } from "../audio/preferences";
 import { previewWeapons } from "../content/contentPreview";
 import { ProgressionStorage } from "../content/progressionStorage";
 import { SIMULATION_HZ } from "../core/fixedStepClock";
 import { createHud, shopOffers, atWaveLimit, type Actions } from "./combatHud";
-import { defaults, readPreferences, savePreferences } from "./preferences";
+import { readGraphicsQuality } from "./graphicsPreferences";
+import { readPreferences } from "./preferences";
 import "../styles/production.css";
 
 type Screen =
@@ -42,9 +42,10 @@ export function startInterface(host: HTMLElement) {
   const local = () => window.localStorage;
   const storage = new ProgressionStorage(local),
     session = new CampaignSession(storage.load());
-  let prefs = readPreferences(local),
+  const prefs = readPreferences(local);
+  let quality = readGraphicsQuality(local),
     screen: Screen = "title",
-    stop: (() => void) | undefined,
+    stop: ReturnType<typeof import("../core/mountGame").mountGame> | undefined,
     mode: "campaign" | "endless" = "campaign";
   let mapId: string = campaignMaps[0].id,
     weaponId: string = previewWeapons[0].id,
@@ -156,7 +157,7 @@ export function startInterface(host: HTMLElement) {
         campaignMaps.length +
         " sites cleared",
     );
-    element("span", "Build 0.1.0", foot);
+    element("span", "Build 1.0.1", foot);
   }
   function modes() {
     prefetchGameplay();
@@ -226,88 +227,41 @@ export function startInterface(host: HTMLElement) {
   }
   function settings(fromPause: boolean) {
     open("settings", "Settings", "Interface preferences");
-    const volumes = { ...audio.levels };
-    const applySetting = () => {
-      audio.configure(volumes);
-      const saved = saveAudio(volumes, local);
-      apply();
-      note.textContent =
-        savePreferences(prefs, local) && saved
-          ? "Preferences saved"
-          : "Preferences applied for this session · storage unavailable";
-    };
-    const checkbox = (name: string, key: keyof typeof prefs) => {
-      const l = element("label", name);
-      l.className = "preference";
-      const i = document.createElement("input");
-      i.type = "checkbox";
-      i.checked = prefs[key];
-      l.append(i);
-      i.onchange = () => {
-        prefs[key] = i.checked;
-        applySetting();
-      };
-      return i;
-    };
-    const motion = checkbox("Reduce motion", "reducedMotion"),
-      size = checkbox("Large combat HUD", "largeHud");
-    const muteLabel = element("label", "Mute audio");
-    muteLabel.className = "preference";
-    const mute = document.createElement("input");
-    mute.type = "checkbox";
-    mute.checked = volumes.mute;
-    muteLabel.append(mute);
-    mute.onchange = () => {
-      volumes.mute = mute.checked;
-      applySetting();
-      audio.play("click", 1);
-    };
-    const resetters: (() => void)[] = [];
-    for (const [key, label] of [
-      ["master", "Master volume"],
-      ["music", "Music volume"],
-      ["effects", "Sound effects volume"],
-    ] as const) {
-      const row = element("label", label);
-      row.className = "preference audio-level";
-      const range = document.createElement("input");
-      range.type = "range";
-      range.min = "0";
-      range.max = "100";
-      range.setAttribute("aria-label", label);
-      const value = document.createElement("span");
-      row.append(range, value);
-      const refresh = () => {
-        range.value = String(volumes[key]);
-        value.textContent = range.value + "%";
-        range.setAttribute("aria-valuetext", value.textContent);
-      };
-      refresh();
-      resetters.push(refresh);
-      range.oninput = () => {
-        volumes[key] = range.valueAsNumber;
-        refresh();
-        applySetting();
-      };
-      range.onchange = () => audio.play("click", 1);
-    }
-
-    button("Reset to defaults", () => {
-      prefs = { ...defaults };
-      Object.assign(volumes, audioDefaults);
-      mute.checked = false;
-      resetters.forEach((fn) => fn());
-      motion.checked = false;
-      size.checked = false;
-      applySetting();
-    });
-    const note = element("output", "");
-    note.setAttribute("aria-live", "polite");
+    const content = element("div", "");
+    content.className = "settings-controls";
     button("Back", () => {
       if (fromPause) pause();
       else title();
       focus("Settings");
     });
+    void import("./settings").then(
+      ({ renderSettings }) => {
+        if (!content.isConnected) return;
+        renderSettings({
+          content,
+          audio,
+          prefs,
+          apply,
+          storage: local,
+          button,
+          quality,
+          setQuality: (next) => {
+            quality = next;
+            return !fromPause || stop?.setGraphicsQuality(next) === true;
+          },
+          activeQuality: () =>
+            fromPause ? stop?.graphicsQuality() : undefined,
+        });
+      },
+      () => {
+        if (content.isConnected)
+          element(
+            "p",
+            "Settings could not load. Go back and try again.",
+            content,
+          ).role = "alert";
+      },
+    );
   }
   function help() {
     open("help", "How to play", "Field manual");
@@ -541,6 +495,12 @@ export function startInterface(host: HTMLElement) {
       }
     },
   );
+  function startFailed(message: string, restore = setup) {
+    restore();
+    element("p", message).role = "alert";
+    focus(restore === setup ? "Start run" : "Restart");
+  }
+
   async function start() {
     if (screen === "loading" || screen === "active") return;
     const fromPause = screen === "pause" || screen === "confirm";
@@ -557,12 +517,10 @@ export function startInterface(host: HTMLElement) {
       ({ mountGame } = await loadGameplay());
     } catch {
       if (generation !== startGeneration) return;
-      restore();
-      element(
-        "p",
+      startFailed(
         "Gameplay could not load. Try starting again or reload.",
-      ).setAttribute("role", "alert");
-      focus(fromPause ? "Restart" : "Start run");
+        restore,
+      );
       return;
     }
     if (generation !== startGeneration) return;
@@ -570,8 +528,7 @@ export function startInterface(host: HTMLElement) {
     try {
       run = session.prepare(mapId, difficultyId, weaponId, mode);
     } catch {
-      restore();
-      element("p", "Invalid or locked selection").setAttribute("role", "alert");
+      startFailed("Invalid or locked selection", restore);
       return;
     }
     leave();
@@ -635,6 +592,8 @@ export function startInterface(host: HTMLElement) {
       hud,
       () => screen === "active",
       audio,
+      startFailed,
+      quality,
     );
     const canvas = host.querySelector("canvas");
     if (canvas) {
