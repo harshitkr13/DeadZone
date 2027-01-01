@@ -1,4 +1,4 @@
-DeadZone V1.0 — portfolio release
+DeadZone V1.0.1 — interim graphics release candidate
 Publisher: Harshit Kumar
 
 The developer directed the project, reviewed milestones, and accepted the
@@ -12,9 +12,6 @@ THIRD_PARTY_NOTICES.txt. Portfolio distribution terms are in LICENSE.txt.
 
 Release verification limits
 
-The developer accepted the available performance evidence for this portfolio
-release. Uninterrupted 15-minute foreground sessions on AC remain incomplete
-for Chrome and Edge. A genuine Firefox hidden-to-visible transition remains
-unverified. Historical frame stalls remain unexplained, and Vite still warns
-about the deferred gameplay chunk size. Sustained 60 FPS and comprehensive
-cross-browser verification are not claimed.
+The V1.0.1 candidate has local functional and performance evidence. The
+cumulative startup requirement and final browser and preset qualification
+remain subject to release review.

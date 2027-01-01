@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   Box3,
   DataTexture,
@@ -9,9 +10,45 @@ import {
 } from "three";
 import { expect, it, vi } from "vitest";
 import { campaignMaps } from "../../src/content/campaign";
+import { createBayMaterial } from "../../src/rendering/assets/bayMaterials";
 import { buildEnvironment } from "../../src/rendering/assets/industrialEnvironment";
 import type { Resources } from "../../src/rendering/assets/solidBatch";
 import type { Solid } from "../../src/world/salvageYard";
+
+it("keeps every industrial atlas byte, including gutters, identical to Phase 11G", () => {
+  const resources: Resources = [];
+  createBayMaterial(resources);
+  try {
+    const textureHashes = Object.fromEntries(
+      resources
+        .filter(
+          (resource): resource is DataTexture =>
+            resource instanceof DataTexture,
+        )
+        .map((texture) => {
+          const data = texture.image.data;
+          if (!(data instanceof Uint8Array))
+            throw new Error("Expected atlas bytes");
+          return [
+            texture.name,
+            createHash("sha256").update(data).digest("hex"),
+          ];
+        }),
+    );
+    expect(textureHashes).toEqual({
+      "receiving-bay/base-color":
+        "67de8b13af417657dd26d61b2803db64f587451fae37613d5cff54cb1ccfde11",
+      "receiving-bay/occlusion-roughness-metalness":
+        "bf82e754266bc2664bdcea85677855b7ffd5da78b548f32a4b80c23776853e58",
+      "receiving-bay/height":
+        "358cdcb746a1a359c7df9fa6f9a81d5ebae51ef12d499a87fa438125394de898",
+      "receiving-bay/indicator-mask":
+        "38f8e18e03683bf07aaf655affb9a189a6fe18c986d64800d29e287c7cf4cd0e",
+    });
+  } finally {
+    resources.forEach((resource) => resource.dispose());
+  }
+});
 
 function expectInsideSolid(bounds: Box3, solid: Solid) {
   const tolerance = 0.00001;

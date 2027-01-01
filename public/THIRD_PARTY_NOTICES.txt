@@ -1,4 +1,4 @@
-DeadZone V1.0 third-party notices
+DeadZone V1.0.1 third-party notices
 
 Three.js 0.187.0
 https://github.com/mrdoob/three.js/blob/r187/LICENSE

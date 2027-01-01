@@ -102,41 +102,85 @@ function grain(x: number, y: number, seed: number) {
   return ((n ^ (n >>> 13)) >>> 0) / 4294967296;
 }
 
-function noise(x: number, y: number, seed: number) {
-  const ix = Math.floor(x),
-    iy = Math.floor(y);
-  const fx = x - ix,
-    fy = y - iy;
-  const u = fx * fx * (3 - 2 * fx),
-    v = fy * fy * (3 - 2 * fy);
-  return mix(
-    mix(grain(ix, iy, seed), grain(ix + 1, iy, seed), u),
-    mix(grain(ix, iy + 1, seed), grain(ix + 1, iy + 1, seed), u),
-    v,
-  );
+function noiseRows(
+  coordinates: readonly number[],
+  frequencyX: number,
+  frequencyY: number,
+  seed: number,
+) {
+  const horizontal = Array.from({ length: frequencyY + 2 }, (_, row) => {
+    const lattice = Array.from({ length: frequencyX + 2 }, (_, x) =>
+      grain(x, row, seed),
+    );
+    return Float64Array.from(coordinates, (coordinate) => {
+      const x = coordinate * frequencyX;
+      const cell = Math.floor(x);
+      const f = x - cell;
+      return mix(lattice[cell], lattice[cell + 1], f * f * (3 - 2 * f));
+    });
+  });
+  return coordinates.map((coordinate) => {
+    const y = coordinate * frequencyY;
+    const row = Math.floor(y);
+    const f = y - row;
+    const blend = f * f * (3 - 2 * f);
+    return Float64Array.from(horizontal[row], (value, x) =>
+      mix(value, horizontal[row + 1][x], blend),
+    );
+  });
+}
+
+function extendGutters(data: Uint8Array, channels: number, origin: number) {
+  const rowStride = width * channels;
+  const tileStride = tileSize * channels;
+  const first = (origin + gutter * width) * channels;
+  const last = first + (interior - 1) * rowStride;
+  for (let row = first; row <= last; row += rowStride) {
+    const left = row + gutter * channels;
+    const right = left + (interior - 1) * channels;
+    for (let n = 1; n <= gutter; n++) {
+      const offset = n * channels;
+      data.copyWithin(left - offset, left, left + channels);
+      data.copyWithin(right + offset, right, right + channels);
+    }
+  }
+  for (let n = 1; n <= gutter; n++) {
+    const offset = n * rowStride;
+    data.copyWithin(first - offset, first, first + tileStride);
+    data.copyWithin(last + offset, last, last + tileStride);
+  }
 }
 
 function surfaceAtlas() {
   const color = new Uint8Array(width * height * 4);
   const response = new Uint8Array(color.length);
   const relief = new Uint8Array(width * height);
+  const coordinates = Array.from(
+    { length: interior },
+    (_, i) => i / (interior - 1),
+  );
+  const fineCoordinate = coordinates.map((n) => Math.round(n * interior));
   for (const [slot, kind] of finishes.entries()) {
     const { base, wear, roughness, metalness } = catalog[kind];
     const originX = (slot % columns) * tileSize;
     const originY = Math.floor(slot / columns) * tileSize;
-    for (let y = 0; y < tileSize; y++) {
-      const v = clamp((y - gutter) / (interior - 1));
-      for (let x = 0; x < tileSize; x++) {
-        const u = clamp((x - gutter) / (interior - 1));
-        const cell = (originY + y) * width + originX + x;
+    const coarseRows = noiseRows(coordinates, 5, 5, slot + 11);
+    const streakRows = noiseRows(coordinates, 39, 4, slot + 23);
+    for (let y = 0; y < interior; y++) {
+      const v = coordinates[y];
+      const low = (1 - v) ** 3;
+      const row = (originY + gutter + y) * width + originX + gutter;
+      const coarseRow = coarseRows[y];
+      const streakRow = streakRows[y];
+      for (let x = 0; x < interior; x++) {
+        const u = coordinates[x];
+        const cell = row + x;
         const offset = cell * 4;
-        const coarse = noise(u * 5, v * 5, slot + 11);
-        const streak = noise(u * 39, v * 4, slot + 23);
+        const coarse = coarseRow[x];
+        const streak = streakRow[x];
         const fine =
-          grain(Math.round(u * interior), Math.round(v * interior), slot + 37) -
-          0.5;
+          grain(fineCoordinate[x], fineCoordinate[y], slot + 37) - 0.5;
         const edge = 1 - clamp(Math.min(u, v, 1 - u, 1 - v) * 13);
-        const low = (1 - v) ** 3;
         let worn = clamp(
           (coarse + streak * 0.2 - 0.55) * 1.8 + edge * streak * 0.31,
         );
@@ -200,6 +244,10 @@ function surfaceAtlas() {
         relief[cell] = byte(0.4 + bump);
       }
     }
+    const origin = originY * width + originX;
+    extendGutters(color, 4, origin);
+    extendGutters(response, 4, origin);
+    extendGutters(relief, 1, origin);
   }
   return { color, response, relief };
 }

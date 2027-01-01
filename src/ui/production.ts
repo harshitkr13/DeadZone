@@ -157,7 +157,7 @@ export function startInterface(host: HTMLElement) {
         campaignMaps.length +
         " sites cleared",
     );
-    element("span", "Build 0.1.0", foot);
+    element("span", "Build 1.0.1", foot);
   }
   function modes() {
     prefetchGameplay();
